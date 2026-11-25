@@ -1,5 +1,7 @@
 <?php
 
+require_once 'core/PDFStamper.php';
+
 class Document
 {
     private $table = 'documents';
@@ -59,14 +61,14 @@ class Document
 
     public function getPendingTriageDocuments($status = 'pending', $search = '')
     {
-        $sql = "SELECT d.id, d.document_number, d.title, d.status, d.routing_type, d.original_file_path, d.created_at, u.full_name AS requester_name, u.identity_number AS requester_nim, u.email AS requester_email, u.position AS requester_position, u.study_program AS requester_study_program, requester_role.display_name AS requester_role_display_name FROM " . $this->table . " d JOIN users u ON u.id = d.requester_id LEFT JOIN roles requester_role ON requester_role.id = u.role_id WHERE ";
+        $sql = "SELECT d.id, d.document_number, d.title, d.status, d.routing_type, d.original_file_path, d.created_at, u.full_name AS requester_name, u.identity_number AS requester_nim, u.email AS requester_email, u.position AS requester_position, u.study_program AS requester_study_program, requester_role.display_name AS requester_role_display_name FROM " . $this->table . " d JOIN users u ON u.id = d.requester_id LEFT JOIN roles requester_role ON requester_role.id = u.role_id LEFT JOIN document_signers ds_rej ON ds_rej.document_id = d.id AND ds_rej.status = 'REJECTED' WHERE ";
 
         if ($status === 'dispatched') {
             $sql .= "(d.status = 'IN_PROGRESS' AND d.triage_handled_by IS NOT NULL)";
         } else if ($status === 'rejected') {
-            $sql .= "(d.status = 'REJECTED' AND d.triage_handled_by IS NOT NULL)";
+            $sql .= "(d.status = 'REJECTED' AND d.triage_handled_by IS NOT NULL AND ds_rej.id IS NULL)";
         } else if ($status === 'all') {
-            $sql .= "(d.status = 'PENDING_TRIAGE' OR (d.status IN ('IN_PROGRESS', 'REJECTED') AND d.triage_handled_by IS NOT NULL))";
+            $sql .= "(d.status = 'PENDING_TRIAGE' OR (d.status = 'IN_PROGRESS' AND d.triage_handled_by IS NOT NULL) OR (d.status = 'REJECTED' AND d.triage_handled_by IS NOT NULL AND ds_rej.id IS NULL))";
         } else {
             $sql .= "d.status = 'PENDING_TRIAGE'";
         }
@@ -88,11 +90,25 @@ class Document
 
     public function getTriageStatistics()
     {
-        $sql = "SELECT COUNT(CASE WHEN status = 'PENDING_TRIAGE' THEN 1 END) AS pending_count, COUNT(CASE WHEN status = 'IN_PROGRESS' AND triage_handled_by IS NOT NULL THEN 1 END) AS dispatched_count, COUNT(CASE WHEN status = 'REJECTED' AND triage_handled_by IS NOT NULL THEN 1 END) AS rejected_count, COUNT(CASE WHEN status = 'PENDING_TRIAGE' OR (status IN ('IN_PROGRESS', 'REJECTED') AND triage_handled_by IS NOT NULL) THEN 1 END) AS total_triage FROM " . $this->table;
+        $sql = "SELECT COUNT(CASE WHEN d.status = 'PENDING_TRIAGE' THEN 1 END) AS pending_count, COUNT(CASE WHEN d.status = 'IN_PROGRESS' AND d.triage_handled_by IS NOT NULL THEN 1 END) AS dispatched_count, COUNT(CASE WHEN d.status = 'REJECTED' AND d.triage_handled_by IS NOT NULL AND ds_rej.id IS NULL THEN 1 END) AS rejected_count, COUNT(CASE WHEN d.status = 'PENDING_TRIAGE' OR (d.status = 'IN_PROGRESS' AND d.triage_handled_by IS NOT NULL) OR (d.status = 'REJECTED' AND d.triage_handled_by IS NOT NULL AND ds_rej.id IS NULL) THEN 1 END) AS total_triage FROM " . $this->table . " d LEFT JOIN document_signers ds_rej ON ds_rej.document_id = d.id AND ds_rej.status = 'REJECTED'";
 
         $this->db->query($sql);
 
         return $this->db->single();
+    }
+
+    public function isCreatedFromTemplate($documentId)
+    {
+        $isTemplate = false;
+
+        if (isValidUuid($documentId)) {
+            $this->db->query("SELECT 1 FROM document_audit_logs WHERE document_id = :doc_id AND action = 'DOCUMENT_CREATED_FROM_TEMPLATE' LIMIT 1");
+            $this->db->bind('doc_id', $documentId);
+
+            $isTemplate = !empty($this->db->single());
+        }
+
+        return $isTemplate;
     }
 
     public function applyTriageDisposition($id, $adminId, $documentNumber, $signersList, $isSequential = true, $expiresAt = null)
@@ -101,7 +117,13 @@ class Document
             $this->db->query("BEGIN");
             $this->db->execute();
 
-            $sqlUpdate = "UPDATE " . $this->table . " SET triage_handled_by = :admin_id, document_number = :document_number, is_sequential = :is_sequential, issued_at = CURRENT_TIMESTAMP, expires_at = :expires_at, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = 'PENDING_TRIAGE'";
+            $isFromTemplate = $this->isCreatedFromTemplate($id);
+
+            if ($isFromTemplate) {
+                $sqlUpdate = "UPDATE " . $this->table . " SET triage_handled_by = :admin_id, document_number = COALESCE(NULLIF(document_number, ''), :document_number), is_sequential = :is_sequential, issued_at = CURRENT_TIMESTAMP, expires_at = :expires_at, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = 'PENDING_TRIAGE' RETURNING document_number";
+            } else {
+                $sqlUpdate = "UPDATE " . $this->table . " SET triage_handled_by = :admin_id, document_number = :document_number, is_sequential = :is_sequential, issued_at = CURRENT_TIMESTAMP, expires_at = :expires_at, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = 'PENDING_TRIAGE' RETURNING document_number";
+            }
 
             $this->db->query($sqlUpdate);
             $this->db->bind('id', $id);
@@ -109,9 +131,10 @@ class Document
             $this->db->bind('document_number', !empty($documentNumber) ? $documentNumber : null);
             $this->db->bind('is_sequential', $isSequential ? 'true' : 'false');
             $this->db->bind('expires_at', !empty($expiresAt) ? $expiresAt : null);
-            $this->db->execute();
 
-            if ($this->db->rowCount() === 0) {
+            $updatedRow = $this->db->single();
+
+            if (!$updatedRow) {
                 throw new Exception('Dokumen tidak berada pada antrean disposisi.');
             }
 
@@ -136,8 +159,10 @@ class Document
                 $order++;
             }
 
-            if (!empty($documentNumber)) {
-                $auditNotes = 'Dokumen didisposisikan oleh Tata Usaha dengan nomor agenda ' . $documentNumber;
+            $effectiveDocumentNumber = trim((string) ($updatedRow['document_number'] ?? ''));
+
+            if ($effectiveDocumentNumber !== '') {
+                $auditNotes = 'Dokumen didisposisikan oleh Tata Usaha dengan nomor agenda ' . $effectiveDocumentNumber;
             } else {
                 $auditNotes = 'Dokumen didisposisikan oleh Tata Usaha';
             }
@@ -182,6 +207,10 @@ class Document
                 throw new Exception('Dokumen tidak berada pada antrean disposisi.');
             }
 
+            $this->db->query("DELETE FROM document_signers WHERE document_id = :doc_id AND status = 'WAITING'");
+            $this->db->bind('doc_id', $id);
+            $this->db->execute();
+
             $sqlLog = "INSERT INTO document_audit_logs (document_id, user_id, action, notes) VALUES (:doc_id, :user_id, 'REJECTED', :notes)";
 
             $this->db->query($sqlLog);
@@ -209,7 +238,7 @@ class Document
         if (!empty($userId)) {
             $sql = "SELECT d.id, d.requester_id, d.document_number, d.title, d.status, d.routing_type, d.created_at, d.completed_at, u.full_name AS requester_name, u.identity_number AS requester_nim, ds.status AS signer_status, ds.signed_at FROM " . $this->table . " d JOIN users u ON u.id = d.requester_id LEFT JOIN document_signers ds ON ds.document_id = d.id AND ds.signer_id = :signer_id WHERE (d.requester_id = :requester_id OR (ds.signer_id IS NOT NULL AND ds.status != 'WAITING'))";
         } else {
-            $sql = "SELECT d.id, d.requester_id, d.document_number, d.title, d.status, d.routing_type, d.created_at, d.completed_at, u.full_name AS requester_name, u.identity_number AS requester_nim, NULL AS signer_status, NULL AS signed_at FROM " . $this->table . " d JOIN users u ON u.id = d.requester_id WHERE 1=1";
+            $sql = "SELECT d.id, d.requester_id, d.document_number, d.title, d.status, d.routing_type, d.created_at, d.completed_at, u.full_name AS requester_name, u.identity_number AS requester_nim, NULL AS signer_status, NULL AS signed_at FROM " . $this->table . " d JOIN users u ON u.id = d.requester_id WHERE d.status <> 'DRAFT'";
         }
 
         if (!empty($search)) {
@@ -329,87 +358,26 @@ class Document
 
     public function getDashboardStatistics()
     {
-        $sql = "SELECT COUNT(*) AS total_documents, COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) AS total_completed, COUNT(CASE WHEN status = 'IN_PROGRESS' THEN 1 END) AS total_in_progress, COUNT(CASE WHEN status = 'PENDING_TRIAGE' THEN 1 END) AS total_pending_triage FROM " . $this->table;
+        $sql = "SELECT COUNT(CASE WHEN status <> 'DRAFT' THEN 1 END) AS total_documents, COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) AS total_completed, COUNT(CASE WHEN status = 'IN_PROGRESS' THEN 1 END) AS total_in_progress, COUNT(CASE WHEN status = 'PENDING_TRIAGE' THEN 1 END) AS total_pending_triage FROM " . $this->table;
 
         $this->db->query($sql);
 
         return $this->db->single();
     }
 
-    public function countUserDocuments($userId, $search = '', $filter = 'all')
+    public function getAllUserDocuments($userId)
     {
-        $sql = "SELECT COUNT(*) AS total FROM " . $this->table . " d WHERE d.requester_id = :user_id";
-
-        if (!empty($search)) {
-            $sql .= " AND (d.title ILIKE :search OR d.document_number ILIKE :search)";
-        }
-
-        if ($filter === 'completed') {
-            $sql .= " AND d.status = 'COMPLETED'";
-        } else if ($filter === 'in_progress') {
-            $sql .= " AND d.status IN ('PENDING_TRIAGE', 'IN_PROGRESS')";
-        } else if ($filter === 'draft') {
-            $sql .= " AND d.status = 'DRAFT'";
-        }
+        $sql = "SELECT d.id, d.title, d.document_number, d.status, d.created_at, d.original_file_path, d.final_file_path,
+                (SELECT COUNT(*) FROM document_signers s WHERE s.document_id = d.id) AS total_signers,
+                (SELECT COUNT(*) FROM document_signers s WHERE s.document_id = d.id AND s.status = 'SIGNED') AS signed_count
+                FROM " . $this->table . " d
+                WHERE d.requester_id = :user_id
+                ORDER BY d.created_at DESC";
 
         $this->db->query($sql);
         $this->db->bind('user_id', $userId);
-
-        if (!empty($search)) {
-            $this->db->bind('search', '%' . $search . '%');
-        }
-
-        $row = $this->db->single();
-
-        return (int) ($row['total'] ?? 0);
-    }
-
-    public function getUserDocuments($userId, $search = '', $filter = 'all', $limit = 8, $offset = 0)
-    {
-        $sql = "SELECT d.id, d.title, d.document_number, d.status, d.created_at, d.original_file_path, d.final_file_path, 
-                (SELECT COUNT(*) FROM document_signers s WHERE s.document_id = d.id) AS total_signers, 
-                (SELECT COUNT(*) FROM document_signers s WHERE s.document_id = d.id AND s.status = 'SIGNED') AS signed_count 
-                FROM " . $this->table . " d WHERE d.requester_id = :user_id";
-
-        if (!empty($search)) {
-            $sql .= " AND (d.title ILIKE :search OR d.document_number ILIKE :search)";
-        }
-
-        if ($filter === 'completed') {
-            $sql .= " AND d.status = 'COMPLETED'";
-        } else if ($filter === 'in_progress') {
-            $sql .= " AND d.status IN ('PENDING_TRIAGE', 'IN_PROGRESS')";
-        } else if ($filter === 'draft') {
-            $sql .= " AND d.status = 'DRAFT'";
-        }
-
-        $sql .= " ORDER BY d.created_at DESC LIMIT :limit OFFSET :offset";
-
-        $this->db->query($sql);
-        $this->db->bind('user_id', $userId);
-
-        if (!empty($search)) {
-            $this->db->bind('search', '%' . $search . '%');
-        }
-
-        $this->db->bind('limit', (int) $limit);
-        $this->db->bind('offset', (int) $offset);
 
         return $this->db->resultSet();
-    }
-
-    public function getUserStatusCounts($userId)
-    {
-        $sql = "SELECT COUNT(*) AS total_all, 
-                COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) AS total_completed, 
-                COUNT(CASE WHEN status = 'DRAFT' THEN 1 END) AS total_draft, 
-                COUNT(CASE WHEN status IN ('PENDING_TRIAGE', 'IN_PROGRESS') THEN 1 END) AS total_in_progress 
-                FROM " . $this->table . " WHERE requester_id = :user_id";
-
-        $this->db->query($sql);
-        $this->db->bind('user_id', $userId);
-
-        return $this->db->single();
     }
 
     public function getDocumentByIdAndUser($id, $userId)
@@ -497,7 +465,7 @@ class Document
             $document = $this->db->single();
 
             if ($document) {
-                $signersSql = "SELECT s.*, u.full_name, u.identity_number, u.position, u.study_program, r.display_name AS role_display_name, c.certificate_serial, c.status AS cert_status, c.valid_from, c.valid_until
+                $signersSql = "SELECT s.*, u.full_name, u.identity_number, u.position, u.study_program, r.display_name AS role_display_name, c.certificate_serial, c.public_key, c.status AS cert_status, c.valid_from, c.valid_until, c.revoked_at
                                FROM document_signers s
                                JOIN users u ON u.id = s.signer_id
                                LEFT JOIN roles r ON r.id = u.role_id
@@ -580,7 +548,12 @@ class Document
         $signers = [];
 
         if (isValidUuid($documentId)) {
-            $sql = "SELECT ds.signer_id AS id, ds.signing_order, ds.stamp_type, u.full_name AS name FROM document_signers ds JOIN users u ON u.id = ds.signer_id WHERE ds.document_id = :doc_id ORDER BY ds.signing_order ASC";
+            $sql = "SELECT ds.signer_id AS id, ds.signing_order, ds.stamp_type, ds.page_number, ds.coord_x, ds.coord_y, u.full_name AS name, u.position, u.study_program, r.display_name AS role_display_name
+                    FROM document_signers ds
+                    JOIN users u ON u.id = ds.signer_id
+                    LEFT JOIN roles r ON r.id = u.role_id
+                    WHERE ds.document_id = :doc_id
+                    ORDER BY ds.signing_order ASC";
 
             $this->db->query($sql);
             $this->db->bind('doc_id', $documentId);
@@ -626,64 +599,454 @@ class Document
         return $deletedFilePath;
     }
 
-    public function updateSignerPositions($documentId, $positions, $isSequential, $userId, $expectedStatus)
+    public function cancelDocument($id, $userId, $reason, $isAdmin = false)
+    {
+        $result = ['ok' => false, 'message' => 'Permintaan pembatalan dokumen tidak valid.'];
+        $cleanReason = is_string($reason) ? trim($reason) : '';
+
+        if (!isValidUuid($id) || !isValidUuid($userId)) {
+            $result = ['ok' => false, 'message' => 'Identitas dokumen atau pengguna tidak valid.'];
+        } elseif ($cleanReason === '' || mb_strlen($cleanReason) > 1000) {
+            $result = ['ok' => false, 'message' => 'Alasan pembatalan wajib diisi dan maksimal 1000 karakter.'];
+        } else {
+            $pdo = $this->db->getConnection();
+            $partialSignedPath = null;
+
+            try {
+                $pdo->beginTransaction();
+
+                $docQuery = $pdo->prepare(
+                    "SELECT id, requester_id, status, final_file_path
+                     FROM " . $this->table . "
+                     WHERE id = ?
+                     FOR UPDATE"
+                );
+                $docQuery->execute([$id]);
+                $doc = $docQuery->fetch(PDO::FETCH_ASSOC);
+
+                if (!$doc) {
+                    throw new DomainException('Dokumen tidak ditemukan.');
+                }
+
+                if (!$isAdmin && (string) ($doc['requester_id'] ?? '') !== (string) $userId) {
+                    throw new DomainException('Anda tidak memiliki izin membatalkan dokumen ini.');
+                }
+
+                $docStatus = (string) ($doc['status'] ?? '');
+
+                if (!in_array($docStatus, ['PENDING_TRIAGE', 'IN_PROGRESS'], true)) {
+                    throw new DomainException('Dokumen pada status saat ini tidak dapat dibatalkan.');
+                }
+
+                $signerQuery = $pdo->prepare(
+                    "SELECT id, status
+                     FROM document_signers
+                     WHERE document_id = ?
+                     FOR UPDATE"
+                );
+                $signerQuery->execute([$id]);
+                $signers = $signerQuery->fetchAll(PDO::FETCH_ASSOC);
+                $signedCount = 0;
+
+                foreach ($signers as $signerRow) {
+                    if (($signerRow['status'] ?? '') === 'SIGNED') {
+                        $signedCount++;
+                    }
+                }
+
+                if (!$isAdmin && $signedCount > 0) {
+                    throw new DomainException('Dokumen tidak dapat dibatalkan karena sudah ada penandatangan yang membubuhkan tanda tangan.');
+                }
+
+                $actorQuery = $pdo->prepare(
+                    "SELECT status
+                     FROM users
+                     WHERE id = ?
+                     FOR UPDATE"
+                );
+                $actorQuery->execute([$userId]);
+                $actor = $actorQuery->fetch(PDO::FETCH_ASSOC);
+
+                if (!$actor || ($actor['status'] ?? '') !== 'ACTIVE') {
+                    throw new DomainException('Akun Anda tidak aktif atau ditangguhkan.');
+                }
+
+                $finalFilePath = $doc['final_file_path'] ?? '';
+
+                if (is_string($finalFilePath) && preg_match('/\Auploads\/signed\/[A-Za-z0-9._-]+\.pdf\z/i', $finalFilePath)) {
+                    $partialSignedPath = dirname(__DIR__) . DIRECTORY_SEPARATOR
+                        . str_replace('/', DIRECTORY_SEPARATOR, $finalFilePath);
+                }
+
+                $pdo->prepare("UPDATE document_signers SET status = 'CANCELLED' WHERE document_id = ? AND status IN ('WAITING', 'CURRENT_TURN')")
+                    ->execute([$id]);
+
+                $updateDoc = $pdo->prepare(
+                    "UPDATE " . $this->table . "
+                     SET status = 'CANCELLED',
+                         rejection_reason = ?,
+                         final_file_path = NULL,
+                         final_sha256_hash = NULL,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = ? AND status IN ('PENDING_TRIAGE', 'IN_PROGRESS')"
+                );
+                $updateDoc->execute([$cleanReason, $id]);
+
+                if ($updateDoc->rowCount() !== 1) {
+                    throw new DomainException('Status dokumen berubah saat pembatalan diproses.');
+                }
+
+                $auditNotes = ($isAdmin
+                    ? 'Pengajuan dokumen dibatalkan oleh Administrator Tata Usaha. Alasan: '
+                    : 'Pengajuan dokumen dibatalkan oleh pemohon. Alasan: ') . $cleanReason;
+
+                $pdo->prepare(
+                    "INSERT INTO document_audit_logs (document_id, user_id, action, notes)
+                     VALUES (?, ?, 'CANCELLED', ?)"
+                )->execute([$id, $userId, $auditNotes]);
+
+                $pdo->commit();
+
+                if ($partialSignedPath !== null && is_file($partialSignedPath)) {
+                    @unlink($partialSignedPath);
+                }
+
+                $result = ['ok' => true, 'message' => 'Pengajuan dibatalkan.'];
+            } catch (DomainException $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                $result = ['ok' => false, 'message' => $exception->getMessage()];
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                error_log('Document::cancelDocument failed for ' . $id . ': ' . $exception->getMessage());
+
+                $result = ['ok' => false, 'message' => 'Gagal membatalkan pengajuan.'];
+            }
+        }
+
+        return $result;
+    }
+
+    public function updateSignerPositions($documentId, $positions, $userId, $expectedStatus)
+    {
+        $result = ['ok' => false, 'message' => 'Gagal menyimpan posisi TTE.'];
+
+        if (
+            !isValidUuid($documentId)
+            || !isValidUuid($userId)
+            || !in_array($expectedStatus, ['DRAFT', 'PENDING_TRIAGE'], true)
+            || !is_array($positions)
+            || count($positions) === 0
+        ) {
+            $result = ['ok' => false, 'message' => 'Data posisi tanda tangan tidak valid.'];
+        } else {
+            $pdo = $this->db->getConnection();
+
+            try {
+                $pdo->beginTransaction();
+
+                $docQuery = $pdo->prepare(
+                    "SELECT id, original_file_path, status, is_sequential
+                     FROM " . $this->table . "
+                     WHERE id = ?
+                     FOR UPDATE"
+                );
+                $docQuery->execute([$documentId]);
+                $doc = $docQuery->fetch(PDO::FETCH_ASSOC);
+
+                if (!$doc || ($doc['status'] ?? '') !== $expectedStatus) {
+                    throw new DomainException('Status dokumen sudah berubah dan tidak dapat diatur posisinya.');
+                }
+
+                $isSequential = in_array($doc['is_sequential'], [true, 1, '1', 't', 'true'], true);
+                $relativePdfPath = ltrim((string) ($doc['original_file_path'] ?? ''), '/');
+
+                if (!preg_match('/\Auploads\/(?:documents|signed)\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePdfPath)) {
+                    throw new DomainException('Berkas PDF dokumen tidak valid.');
+                }
+
+                $pageSizes = PDFStamper::getPageSizes($relativePdfPath);
+                $pageCount = count($pageSizes);
+
+                if ($pageCount < 1) {
+                    throw new DomainException('Berkas PDF dokumen tidak ditemukan atau tidak dapat dibaca.');
+                }
+
+                $expectedSignersQuery = $pdo->prepare(
+                    "SELECT signer_id
+                     FROM document_signers
+                     WHERE document_id = ?
+                     FOR UPDATE"
+                );
+                $expectedSignersQuery->execute([$documentId]);
+                $expectedSignerIds = $expectedSignersQuery->fetchAll(PDO::FETCH_COLUMN);
+
+                if (count($expectedSignerIds) === 0) {
+                    throw new DomainException('Daftar penandatangan dokumen tidak ditemukan.');
+                }
+
+                if (count($positions) !== count($expectedSignerIds)) {
+                    throw new DomainException('Tempatkan semua kotak TTE.');
+                }
+
+                $expectedLookup = array_flip($expectedSignerIds);
+                $validatedPositions = $this->validatePositionEntries($positions, $expectedLookup, $pageSizes);
+
+                if (count($validatedPositions) !== count($expectedSignerIds)) {
+                    throw new DomainException('Tempatkan semua kotak TTE.');
+                }
+
+                $updateDoc = $pdo->prepare(
+                    "UPDATE " . $this->table . "
+                     SET status = 'IN_PROGRESS',
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = ? AND status = ?"
+                );
+                $updateDoc->execute([$documentId, $expectedStatus]);
+
+                if ($updateDoc->rowCount() !== 1) {
+                    throw new DomainException('Status dokumen sudah berubah.');
+                }
+
+                $updatePos = $pdo->prepare(
+                    "UPDATE document_signers
+                     SET page_number = ?, coord_x = ?, coord_y = ?
+                     WHERE document_id = ? AND signer_id = ?"
+                );
+
+                foreach ($validatedPositions as $p) {
+                    $updatePos->execute([$p['page'], $p['x'], $p['y'], $documentId, $p['signer_id']]);
+
+                    if ($updatePos->rowCount() !== 1) {
+                        throw new DomainException('Gagal memperbarui posisi salah satu penandatangan.');
+                    }
+                }
+
+                if ($isSequential) {
+                    $turnQuery = $pdo->prepare(
+                        "UPDATE document_signers
+                         SET status = 'CURRENT_TURN'
+                         WHERE document_id = ? AND signing_order = 1"
+                    );
+                } else {
+                    $turnQuery = $pdo->prepare(
+                        "UPDATE document_signers
+                         SET status = 'CURRENT_TURN'
+                         WHERE document_id = ?"
+                    );
+                }
+
+                $turnQuery->execute([$documentId]);
+
+                if ($turnQuery->rowCount() < 1) {
+                    throw new DomainException('Gagal mengaktifkan giliran penandatangan.');
+                }
+
+                $pdo->prepare(
+                    "INSERT INTO document_audit_logs (document_id, user_id, action, notes)
+                     VALUES (?, ?, 'POSITIONS_SET', 'Posisi TTE ditetapkan, dokumen dikirim')"
+                )->execute([$documentId, $userId]);
+
+                $pdo->commit();
+
+                $result = ['ok' => true, 'message' => ''];
+            } catch (DomainException $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                $result = ['ok' => false, 'message' => $exception->getMessage()];
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                error_log('Document::updateSignerPositions failed for ' . $documentId . ': ' . $exception->getMessage());
+
+                $result = ['ok' => false, 'message' => 'Gagal menyimpan posisi TTE.'];
+            }
+        }
+
+        return $result;
+    }
+
+    public function saveDraftSignerPositions($documentId, $positions)
     {
         $saved = false;
 
-        try {
-            $this->db->beginTransaction();
+        if (isValidUuid($documentId) && is_array($positions) && count($positions) > 0) {
+            $pdo = $this->db->getConnection();
 
-            $docStatusSql = "UPDATE " . $this->table . " SET status = 'IN_PROGRESS', updated_at = CURRENT_TIMESTAMP WHERE id = :doc_id AND status = :expected_status";
+            try {
+                $pdo->beginTransaction();
 
-            $this->db->query($docStatusSql);
-            $this->db->bind('doc_id', $documentId);
-            $this->db->bind('expected_status', $expectedStatus);
-            $this->db->execute();
+                $docQuery = $pdo->prepare(
+                    "SELECT id, original_file_path, status
+                     FROM " . $this->table . "
+                     WHERE id = ?
+                     FOR UPDATE"
+                );
+                $docQuery->execute([$documentId]);
+                $doc = $docQuery->fetch(PDO::FETCH_ASSOC);
 
-            if ($this->db->rowCount() !== 1) {
-                throw new RuntimeException('Status dokumen sudah berubah.');
+                if (!$doc || ($doc['status'] ?? '') !== 'DRAFT') {
+                    throw new DomainException('Dokumen tidak berstatus draf.');
+                }
+
+                $relativePdfPath = ltrim((string) ($doc['original_file_path'] ?? ''), '/');
+
+                if (!preg_match('/\Auploads\/(?:documents|signed)\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePdfPath)) {
+                    throw new DomainException('Berkas PDF dokumen tidak valid.');
+                }
+
+                $pageSizes = PDFStamper::getPageSizes($relativePdfPath);
+
+                if (count($pageSizes) < 1) {
+                    throw new DomainException('Berkas PDF dokumen tidak valid.');
+                }
+
+                $expectedSignersQuery = $pdo->prepare(
+                    "SELECT signer_id
+                     FROM document_signers
+                     WHERE document_id = ?
+                     FOR UPDATE"
+                );
+                $expectedSignersQuery->execute([$documentId]);
+                $expectedSignerIds = $expectedSignersQuery->fetchAll(PDO::FETCH_COLUMN);
+
+                if (count($expectedSignerIds) === 0 || count($positions) > count($expectedSignerIds)) {
+                    throw new DomainException('Daftar penandatangan draf tidak valid.');
+                }
+
+                $expectedLookup = array_flip($expectedSignerIds);
+                $validatedPositions = $this->validatePositionEntries($positions, $expectedLookup, $pageSizes);
+
+                $updatePos = $pdo->prepare(
+                    "UPDATE document_signers
+                     SET page_number = ?, coord_x = ?, coord_y = ?
+                     WHERE document_id = ? AND signer_id = ?"
+                );
+
+                foreach ($validatedPositions as $p) {
+                    $updatePos->execute([$p['page'], $p['x'], $p['y'], $documentId, $p['signer_id']]);
+
+                    if ($updatePos->rowCount() !== 1) {
+                        throw new DomainException('Gagal memperbarui posisi draf.');
+                    }
+                }
+
+                $pdo->commit();
+
+                $saved = true;
+            } catch (DomainException $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                error_log('Document::saveDraftSignerPositions failed for ' . $documentId . ': ' . $exception->getMessage());
             }
-
-            $updatePosSql = "UPDATE document_signers SET page_number = :page, coord_x = :coord_x, coord_y = :coord_y WHERE document_id = :doc_id AND signer_id = :signer_id";
-
-            foreach ($positions as $p) {
-                $page = max(1, (int)($p['page'] ?? 1));
-                $coordX = max(0, min(1, (float)($p['x'] ?? 0)));
-                $coordY = max(0, min(1, (float)($p['y'] ?? 0)));
-
-                $this->db->query($updatePosSql);
-                $this->db->bind('page', $page);
-                $this->db->bind('coord_x', $coordX);
-                $this->db->bind('coord_y', $coordY);
-                $this->db->bind('doc_id', $documentId);
-                $this->db->bind('signer_id', $p['signer_id']);
-                $this->db->execute();
-            }
-
-            if ($isSequential) {
-                $turnSql = "UPDATE document_signers SET status = 'CURRENT_TURN' WHERE document_id = :doc_id AND signing_order = 1";
-            } else {
-                $turnSql = "UPDATE document_signers SET status = 'CURRENT_TURN' WHERE document_id = :doc_id";
-            }
-
-            $this->db->query($turnSql);
-            $this->db->bind('doc_id', $documentId);
-            $this->db->execute();
-
-            $auditSql = "INSERT INTO document_audit_logs (document_id, user_id, action, notes) VALUES (:doc_id, :user_id, 'POSITIONS_SET', 'Posisi TTE ditetapkan, dokumen dikirim')";
-
-            $this->db->query($auditSql);
-            $this->db->bind('doc_id', $documentId);
-            $this->db->bind('user_id', $userId);
-            $this->db->execute();
-
-            $this->db->commit();
-
-            $saved = true;
-        } catch (Exception $e) {
-            $this->db->rollBack();
         }
 
         return $saved;
+    }
+
+    private function validatePositionEntries(array $positions, array $expectedLookup, array $pageSizes): array
+    {
+        $pageCount = count($pageSizes);
+        $slotDimensions = PDFStamper::getReferenceSlotDimensionsMm();
+        $validatedPositions = [];
+        $boxesByPage = [];
+
+        foreach ($positions as $position) {
+            if (!is_array($position)) {
+                throw new DomainException('Format koordinat posisi tanda tangan tidak valid.');
+            }
+
+            $signerId = trim((string) ($position['signer_id'] ?? ''));
+
+            if (!isValidUuid($signerId) || !isset($expectedLookup[$signerId]) || isset($validatedPositions[$signerId])) {
+                throw new DomainException('Data penandatangan pada posisi tanda tangan tidak valid.');
+            }
+
+            $rawPage = $position['page'] ?? null;
+            $isPageInt = is_int($rawPage) || (is_string($rawPage) && preg_match('/\A[1-9]\d*\z/', $rawPage) === 1);
+            $page = $isPageInt ? (int) $rawPage : 0;
+
+            if ($page < 1 || $page > $pageCount || !isset($pageSizes[$page])) {
+                throw new DomainException('Nomor halaman posisi tanda tangan melebihi jumlah halaman PDF.');
+            }
+
+            $rawX = $position['x'] ?? null;
+            $rawY = $position['y'] ?? null;
+
+            if (!is_numeric($rawX) || !is_numeric($rawY)) {
+                throw new DomainException('Koordinat posisi tanda tangan tidak valid.');
+            }
+
+            $coordX = (float) $rawX;
+            $coordY = (float) $rawY;
+
+            if (
+                !is_finite($coordX)
+                || !is_finite($coordY)
+                || $coordX < 0.0
+                || $coordX > 1.0
+                || $coordY < 0.0
+                || $coordY > 1.0
+            ) {
+                throw new DomainException('Koordinat posisi tanda tangan berada di luar batas halaman.');
+            }
+
+            $pageWidth = (float) $pageSizes[$page]['width'];
+            $pageHeight = (float) $pageSizes[$page]['height'];
+            $slotWidth = (float) $slotDimensions['width'];
+            $slotHeight = (float) $slotDimensions['height'];
+
+            if ($pageWidth < $slotWidth || $pageHeight < $slotHeight) {
+                throw new DomainException('Halaman PDF terlalu kecil untuk kotak TTE.');
+            }
+
+            $boxX = max(0.0, min($coordX * $pageWidth, $pageWidth - $slotWidth));
+            $boxY = max(0.0, min($coordY * $pageHeight, $pageHeight - $slotHeight));
+
+            $validatedPositions[$signerId] = [
+                'signer_id' => $signerId,
+                'page' => $page,
+                'x' => $coordX,
+                'y' => $coordY,
+            ];
+            $boxesByPage[$page][] = [
+                'left' => $boxX,
+                'top' => $boxY,
+                'right' => $boxX + $slotWidth,
+                'bottom' => $boxY + $slotHeight,
+            ];
+        }
+
+        foreach ($boxesByPage as $pageBoxes) {
+            $boxTotal = count($pageBoxes);
+
+            for ($i = 0; $i < $boxTotal; $i++) {
+                for ($j = $i + 1; $j < $boxTotal; $j++) {
+                    $overlapWidth = min($pageBoxes[$i]['right'], $pageBoxes[$j]['right']) - max($pageBoxes[$i]['left'], $pageBoxes[$j]['left']);
+                    $overlapHeight = min($pageBoxes[$i]['bottom'], $pageBoxes[$j]['bottom']) - max($pageBoxes[$i]['top'], $pageBoxes[$j]['top']);
+
+                    if ($overlapWidth > 1.0 && $overlapHeight > 1.0) {
+                        throw new DomainException('Kotak TTE bertumpuk. Geser salah satunya.');
+                    }
+                }
+            }
+        }
+
+        return $validatedPositions;
     }
 }

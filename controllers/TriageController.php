@@ -35,7 +35,7 @@ class TriageController extends Controller
 
         $doc = !empty($id) ? $docModel->findByIdWithRequester($id) : null;
 
-        if (empty($doc)) {
+        if (empty($doc) || ($doc['status'] ?? '') === 'DRAFT') {
             $this->setFlash('error', 'Dokumen yang ingin ditelaah tidak ditemukan.');
 
             $this->redirect('/Tandain/triage');
@@ -46,6 +46,9 @@ class TriageController extends Controller
             $data['document'] = $doc;
             $data['current_signers'] = $signerModel->getSignerByDocumentId($id);
             $data['can_dispose'] = ($doc['status'] === 'PENDING_TRIAGE');
+            $data['can_cancel'] = ($doc['status'] === 'IN_PROGRESS');
+            $data['lock_document_number'] = !empty($doc['document_number']) && $docModel->isCreatedFromTemplate($id);
+            $data['csrf_token'] = $this->getCsrfToken();
 
             $this->view('triage/review', $data);
         }
@@ -60,7 +63,7 @@ class TriageController extends Controller
         $version = $_GET['version'] ?? 'latest';
         $relativePath = '';
 
-        if ($doc) {
+        if ($doc && ($doc['status'] ?? '') !== 'DRAFT') {
             if ($version !== 'original' && !empty($doc['final_file_path'])) {
                 $relativePath = ltrim((string) $doc['final_file_path'], '/');
             } else {
@@ -68,7 +71,7 @@ class TriageController extends Controller
             }
         }
 
-        if (empty($doc) || !preg_match('/\Auploads\/(?:documents|signed)\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePath) || !is_file($relativePath)) {
+        if (empty($doc) || ($doc['status'] ?? '') === 'DRAFT' || !preg_match('/\Auploads\/(?:documents|signed)\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePath) || !is_file($relativePath)) {
             http_response_code(404);
         } else {
             header('Content-Type: application/pdf');
@@ -88,7 +91,7 @@ class TriageController extends Controller
 
         $users = [];
 
-        if (!isset($_SESSION['user'])) {
+        if (!$this->refreshAuthenticatedUser()) {
             http_response_code(401);
         } else {
             $keyword = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -119,6 +122,10 @@ class TriageController extends Controller
             $docModel = $this->model('Document');
             $userModel = $this->model('User');
             $doc = !empty($documentId) ? $docModel->findById($documentId) : null;
+
+            if (!empty($doc) && !empty($doc['document_number']) && $docModel->isCreatedFromTemplate($documentId)) {
+                $documentNumber = trim((string) $doc['document_number']);
+            }
 
             $signersList = [];
             $assignedSignerIds = [];
@@ -183,6 +190,7 @@ class TriageController extends Controller
             $data['documentId'] = $doc['id'];
             $data['signers'] = $signers;
             $data['pdfUrl'] = '/Tandain/triage/file/' . rawurlencode($doc['id']);
+            $data['csrf_token'] = $this->getCsrfToken();
 
             $this->view('triage/position', $data);
         }
@@ -198,17 +206,25 @@ class TriageController extends Controller
 
         if (!empty($doc) && $doc['status'] === 'PENDING_TRIAGE') {
             $redirectUrl = '/Tandain/triage/position/' . rawurlencode($doc['id']);
-            $positions = json_decode($_POST['positions'] ?? '[]', true);
-            $isSequential = in_array($doc['is_sequential'], [true, 1, '1', 't', 'true'], true);
 
-            if (!is_array($positions) || count($positions) === 0) {
-                $this->setFlash('error', 'Tempatkan kotak TTE dulu.');
-            } elseif ($docModel->updateSignerPositions($doc['id'], $positions, $isSequential, $_SESSION['user']['id'], 'PENDING_TRIAGE')) {
-                $this->setFlash('success', 'Disposisi dokumen berhasil disimpan dan diteruskan ke penandatangan pertama.');
-
-                $redirectUrl = '/Tandain/triage?status=dispatched';
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.');
             } else {
-                $this->setFlash('error', 'Gagal menyimpan posisi tanda tangan.');
+                $positions = json_decode($_POST['positions'] ?? '[]', true);
+
+                if (!is_array($positions) || count($positions) === 0) {
+                    $this->setFlash('error', 'Tempatkan semua kotak TTE.');
+                } else {
+                    $saveResult = $docModel->updateSignerPositions($doc['id'], $positions, $_SESSION['user']['id'], 'PENDING_TRIAGE');
+
+                    if ($saveResult['ok']) {
+                        $this->setFlash('success', 'Disposisi dokumen berhasil disimpan dan diteruskan ke penandatangan pertama.');
+
+                        $redirectUrl = '/Tandain/triage?status=dispatched';
+                    } else {
+                        $this->setFlash('error', $saveResult['message']);
+                    }
+                }
             }
         }
 
@@ -234,6 +250,8 @@ class TriageController extends Controller
                 $this->setFlash('error', 'Dokumen ini sudah tidak berada pada antrean disposisi.');
             } elseif (empty($reason)) {
                 $this->setFlash('error', 'Alasan penolakan wajib diisi.');
+            } elseif (mb_strlen($reason) > 1000) {
+                $this->setFlash('error', 'Alasan penolakan maksimal terdiri dari 1000 karakter.');
             } else {
                 $success = $docModel->rejectTriageDisposition($documentId, $_SESSION['user']['id'], $reason);
 
@@ -243,6 +261,42 @@ class TriageController extends Controller
                     $redirectUrl = '/Tandain/triage?status=rejected';
                 } else {
                     $this->setFlash('error', 'Penolakan dokumen gagal disimpan.');
+                }
+            }
+        }
+
+        $this->redirect($redirectUrl);
+    }
+
+    public function cancel()
+    {
+        $this->adminCheck();
+
+        $documentId = trim((string) ($_POST['document_id'] ?? ''));
+        $redirectUrl = isValidUuid($documentId)
+            ? '/Tandain/triage/review/' . rawurlencode($documentId)
+            : '/Tandain/triage';
+
+        if (
+            $_SERVER['REQUEST_METHOD'] !== 'POST'
+            || !isValidUuid($documentId)
+            || !$this->verifyCsrfToken($_POST['csrf_token'] ?? '')
+        ) {
+            $this->setFlash('error', 'Permintaan pembatalan dokumen tidak valid.');
+        } else {
+            $reasonInput = $_POST['cancellation_reason'] ?? '';
+            $reason = is_string($reasonInput) ? trim($reasonInput) : '';
+
+            if ($reason === '' || mb_strlen($reason) > 1000) {
+                $this->setFlash('error', 'Alasan pembatalan wajib diisi dan maksimal 1000 karakter.');
+            } else {
+                $docModel = $this->model('Document');
+                $result = $docModel->cancelDocument($documentId, $_SESSION['user']['id'], $reason, true);
+
+                if ($result['ok']) {
+                    $this->setFlash('success', 'Pengajuan dibatalkan.');
+                } else {
+                    $this->setFlash('error', $result['message']);
                 }
             }
         }
