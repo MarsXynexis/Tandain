@@ -35,7 +35,7 @@ foreach ($data['documents'] as $inboxDocument) {
   <section class="flex flex-col overflow-hidden rounded-lg border border-outline-variant/40 bg-surface-container-lowest shadow-sm">
     <div class="flex flex-col items-stretch gap-3 border-b border-outline-variant/30 p-5 md:flex-row md:items-center">
       <label class="relative min-w-0 flex-1">
-        <span class="material-symbols-outlined pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[16px] text-on-surface-variant" aria-hidden="true">search</span>
+        <span class="material-symbols-outlined pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[20px] text-on-surface-variant" aria-hidden="true">search</span>
         <input id="inbox-search" class="w-full pl-10 pr-4 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg text-primary placeholder:text-on-surface-variant font-body-md text-body-md focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition-all" placeholder="Cari judul atau nomor dokumen..." type="search">
       </label>
 
