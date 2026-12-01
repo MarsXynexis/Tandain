@@ -124,6 +124,8 @@ if (!empty($searchTerm)) {
                 }
 
                 $fieldCount = count($schemaItems);
+                $slotCount = is_array($tpl['signature_slots_enriched'] ?? null) ? count($tpl['signature_slots_enriched']) : 0;
+                $needsUpdate = !empty($tpl['needs_update']);
                 $isActive = ($tpl['is_active'] === true || $tpl['is_active'] === 1 || $tpl['is_active'] === '1' || $tpl['is_active'] === 't' || $tpl['is_active'] === 'true');
                 $updatedTimestamp = !empty($tpl['updated_at']) ? strtotime($tpl['updated_at']) : time();
                 ?>
@@ -150,7 +152,7 @@ if (!empty($searchTerm)) {
                           </p>
                         <?php endif; ?>
 
-                        <div class="flex items-center gap-2 mt-1.5 text-[11px] text-outline">
+                        <div class="flex items-center gap-3 flex-wrap mt-1.5 text-[11px] text-outline">
                           <?php if ($fieldCount > 0): ?>
                             <span class="inline-flex items-center gap-1 font-medium text-on-surface-variant">
                               <span class="material-symbols-outlined text-[13px] text-secondary">tune</span>
@@ -159,6 +161,11 @@ if (!empty($searchTerm)) {
                           <?php else: ?>
                             <span class="text-outline">Naskah statis (tanpa isian pemohon)</span>
                           <?php endif; ?>
+
+                          <span class="inline-flex items-center gap-1 font-medium text-on-surface-variant">
+                            <span class="material-symbols-outlined text-[13px] text-secondary">draw</span>
+                            <span><?= $slotCount; ?> penandatangan</span>
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -170,7 +177,16 @@ if (!empty($searchTerm)) {
                   </td>
 
                   <td class="text-center whitespace-nowrap">
-                    <?php renderStatusBadge($isActive ? 'ACTIVE' : 'INACTIVE'); ?>
+                    <div class="inline-flex flex-col items-center gap-1">
+                      <?php renderStatusBadge($isActive ? 'ACTIVE' : 'INACTIVE'); ?>
+
+                      <?php if ($needsUpdate): ?>
+                        <span class="inline-flex items-center gap-1 rounded-full bg-[#fef3c7] border border-[#fde68a] px-2.5 py-0.5 text-[11px] font-semibold text-[#b45309]" title="Penandatangan tetap tidak aktif atau tidak memiliki sertifikat TTE aktif">
+                          <span class="material-symbols-outlined text-[13px]" aria-hidden="true">warning</span>
+                          <span>Perlu diperbarui</span>
+                        </span>
+                      <?php endif; ?>
+                    </div>
                   </td>
 
                   <td class="text-right whitespace-nowrap">

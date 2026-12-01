@@ -18,7 +18,7 @@ class TemplateController extends Controller
         $data['title'] = 'Template Surat - Tandain';
         $data['active_menu'] = 'templates';
         $data['user'] = $_SESSION['user'];
-        $data['templates'] = $templateModel->getAllTemplates($search, $status);
+        $data['templates'] = $templateModel->attachSignatureSlotDetails($templateModel->getAllTemplates($search, $status), $this->model('User'));
         $data['stats'] = $templateModel->getTemplateStatistics();
         $data['search'] = $search;
         $data['current_status'] = $status;

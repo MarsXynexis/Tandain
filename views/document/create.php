@@ -109,10 +109,21 @@ $requesterEmail = $user['email'] ?? '-';
 
         <div class="hidden" id="tab-template-content">
 
-          <?php if (count($templateList) === 0): ?>
+          <?php
+          $firstUsableTemplateId = '';
+
+          foreach ($templateList as $tplItem) {
+              if (empty($tplItem['needs_update'])) {
+                  $firstUsableTemplateId = $tplItem['id'];
+                  break;
+              }
+          }
+          ?>
+
+          <?php if (count($templateList) === 0 || $firstUsableTemplateId === ''): ?>
             <div class="p-6 rounded-lg border border-outline-variant bg-surface-container-low text-center">
               <span class="material-symbols-outlined text-[32px] text-on-surface-variant mb-2">article</span>
-              <p class="font-label-lg text-label-lg text-primary font-semibold">Belum Ada Template Surat Aktif</p>
+              <p class="font-label-lg text-label-lg text-primary font-semibold">Belum Ada Template Surat Siap Digunakan</p>
               <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Hubungi Administrator Tata Usaha atau gunakan tab Unggah Berkas PDF.</p>
             </div>
           <?php else: ?>
@@ -127,9 +138,10 @@ $requesterEmail = $user['email'] ?? '-';
 
                   <div class="relative">
                     <select class="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition appearance-none cursor-pointer" id="template-select" name="template_id" disabled>
-                      <?php foreach ($templateList as $index => $tpl): ?>
-                        <option value="<?= htmlspecialchars($tpl['id']) ?>" <?= $index === 0 ? 'selected' : '' ?>>
-                          <?= htmlspecialchars($tpl['title']) ?> (<?= htmlspecialchars($tpl['template_code']) ?>)
+                      <?php foreach ($templateList as $tpl): ?>
+                        <?php $isDisabledTpl = !empty($tpl['needs_update']); ?>
+                        <option value="<?= htmlspecialchars($tpl['id']) ?>" <?= (!$isDisabledTpl && $tpl['id'] === $firstUsableTemplateId) ? 'selected' : '' ?> <?= $isDisabledTpl ? 'disabled' : '' ?>>
+                          <?= htmlspecialchars($tpl['title']) ?> (<?= htmlspecialchars($tpl['template_code']) ?>)<?= $isDisabledTpl ? ' — Perlu diperbarui Admin TU' : '' ?>
                         </option>
                       <?php endforeach; ?>
                     </select>
@@ -502,7 +514,13 @@ $requesterEmail = $user['email'] ?? '-';
 
       if (templateSelect && TEMPLATES.length > 0) {
         const targetId = templateSelect.value;
-        selected = TEMPLATES.find((tpl) => tpl.id === targetId) || TEMPLATES[0];
+        const candidate = TEMPLATES.find((tpl) => tpl.id === targetId && !tpl.needs_update);
+
+        if (candidate) {
+          selected = candidate;
+        } else {
+          selected = TEMPLATES.find((tpl) => !tpl.needs_update) || null;
+        }
       }
 
       return selected;
