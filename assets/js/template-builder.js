@@ -75,10 +75,11 @@ function setupTemplateBuilder(config) {
   const closePdfModalBtn = document.getElementById('btn-close-pdf-modal');
   const cancelPdfModalBtn = document.getElementById('btn-cancel-pdf-modal');
 
-  const stepButtons = Array.prototype.slice.call(document.querySelectorAll('[data-builder-step-btn]'));
   const stepOneOnlySections = Array.prototype.slice.call(document.querySelectorAll('[data-step-only="1"]'));
   const stepOneSidebar = document.getElementById('builder-step1-sidebar');
   const stepTwoSidebar = document.getElementById('builder-step2-sidebar');
+  const editorSectionTitle = document.getElementById('editor-section-title');
+  const editorSectionSubtitle = document.getElementById('editor-section-subtitle');
   const editorStepHintText = document.getElementById('editor-step-hint-text');
   const prevStepBtn = document.getElementById('btn-prev-step');
   const nextStepBtn = document.getElementById('btn-next-step');
@@ -1758,31 +1759,23 @@ function setupTemplateBuilder(config) {
       submitTemplateBtn.classList.toggle('inline-flex', activeStep === 2);
     }
 
+    if (editorSectionTitle) {
+      editorSectionTitle.textContent = activeStep === 2
+        ? 'Atur Penandatangan & Posisi TTD'
+        : 'Editor Naskah Surat';
+    }
+
+    if (editorSectionSubtitle) {
+      editorSectionSubtitle.textContent = activeStep === 2
+        ? 'Tentukan penandatangan template dan tarik kotak TTD ke posisi yang diinginkan pada surat.'
+        : 'Susun isi surat pada lembar kerja A4. Kop dan footer resmi diterapkan otomatis oleh sistem.';
+    }
+
     if (editorStepHintText) {
       editorStepHintText.textContent = activeStep === 2
         ? 'Tarik tombol "Tarik TTD N" dari panel kanan ke posisi yang diinginkan di badan surat, atau klik di surat lalu tekan "Sisipkan".'
-        : 'Susun badan surat dan variabel isian, lalu lanjut ke langkah Penandatangan untuk menempatkan kotak TTD.';
+        : 'Susun badan surat dan variabel isian, lalu klik Lanjut ke Penandatangan untuk menempatkan kotak TTD.';
     }
-
-    stepButtons.forEach(function (btn) {
-      const btnStep = parseInt(btn.getAttribute('data-builder-step-btn'), 10);
-      const isCurrent = btnStep === activeStep;
-      const badge = btn.querySelector('span');
-
-      if (isCurrent) {
-        btn.className = 'btn-md inline-flex items-center gap-2 bg-brand text-white font-semibold transition-colors';
-
-        if (badge) {
-          badge.className = 'flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold';
-        }
-      } else {
-        btn.className = 'btn-md inline-flex items-center gap-2 text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-semibold transition-colors';
-
-        if (badge) {
-          badge.className = 'flex h-5 w-5 items-center justify-center rounded-full bg-surface-container text-[11px] font-bold text-primary';
-        }
-      }
-    });
 
     if (activeStep === 1) {
       closeSharedSignerPicker();
@@ -1816,15 +1809,6 @@ function setupTemplateBuilder(config) {
 
     return slotSigners;
   }
-
-  stepButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const targetStep = parseInt(btn.getAttribute('data-builder-step-btn'), 10);
-
-      clearClientError();
-      setActiveStep(targetStep);
-    });
-  });
 
   if (nextStepBtn) {
     nextStepBtn.addEventListener('click', function () {

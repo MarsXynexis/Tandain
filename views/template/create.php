@@ -50,18 +50,6 @@ $initialSlotsJson = json_encode(array_values(is_array($signatureSlotsList) ? $si
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['csrf_token'] ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
         <input type="hidden" id="signature-slots-hidden" name="signature_slots_json" value="">
 
-        <div class="inline-flex w-full sm:w-auto items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-1.5 shadow-sm self-start">
-          <button type="button" data-builder-step-btn="1" class="btn-md inline-flex items-center gap-2 bg-brand text-white font-semibold transition-colors">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold">1</span>
-            <span>Naskah</span>
-          </button>
-
-          <button type="button" data-builder-step-btn="2" class="btn-md inline-flex items-center gap-2 text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-semibold transition-colors">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-surface-container text-[11px] font-bold text-primary">2</span>
-            <span>Penandatangan</span>
-          </button>
-        </div>
-
         <section data-step-only="1" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-5">
 
           <div class="flex items-center justify-between pb-3 border-b border-surface-container">
@@ -143,8 +131,8 @@ $initialSlotsJson = json_encode(array_values(is_array($signatureSlotsList) ? $si
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-secondary text-[22px]">draw</span>
               <div>
-                <h2 class="font-headline-sm text-headline-sm font-semibold text-primary">Editor Naskah Surat</h2>
-                <p class="font-body-sm text-xs text-on-surface-variant">Susun isi surat pada lembar kerja A4. Kop dan footer resmi diterapkan otomatis oleh sistem.</p>
+                <h2 id="editor-section-title" class="font-headline-sm text-headline-sm font-semibold text-primary">Editor Naskah Surat</h2>
+                <p id="editor-section-subtitle" class="font-body-sm text-xs text-on-surface-variant">Susun isi surat pada lembar kerja A4. Kop dan footer resmi diterapkan otomatis oleh sistem.</p>
               </div>
             </div>
 
