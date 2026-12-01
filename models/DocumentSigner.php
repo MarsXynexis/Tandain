@@ -443,7 +443,8 @@ class DocumentSigner
                 (string) $signer['stamp_type'],
                 (int) $signer['page_number'],
                 (float) $signer['coord_x'],
-                (float) $signer['coord_y']
+                (float) $signer['coord_y'],
+                is_string($signedAt) ? $signedAt : null
             );
             $newPdfAbsolutePath = dirname(__DIR__) . DIRECTORY_SEPARATOR
                 . str_replace('/', DIRECTORY_SEPARATOR, $newPdfRelativePath);

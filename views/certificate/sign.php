@@ -51,27 +51,22 @@ if (is_string($storedSignaturePath) && preg_match('/\Auploads\/signatures\/[A-Za
           <p class="font-label-md text-label-md font-semibold text-primary">Pratinjau Stempel pada Dokumen</p>
 
           <div class="flex h-36 w-full items-center justify-center rounded-xl border border-outline-variant bg-surface-container-low p-3">
-            <div class="flex w-full max-w-[310px] items-stretch justify-center gap-2 rounded-lg border border-outline-variant/70 bg-white p-2.5">
-              <div class="flex size-16 shrink-0 flex-col items-center justify-center rounded border border-dashed border-outline-variant bg-surface-container-low text-center sm:size-[88px]" aria-label="Contoh QR verifikasi">
-                <span class="material-symbols-outlined text-[30px] text-secondary" aria-hidden="true">qr_code_2</span>
+            <div class="flex w-full max-w-[330px] items-center justify-center gap-3 rounded-lg border border-outline-variant/70 bg-white px-3.5 py-2.5">
+              <div class="flex size-16 shrink-0 flex-col items-center justify-center rounded border border-dashed border-outline-variant bg-surface-container-low text-center sm:size-[76px]" aria-label="Contoh QR verifikasi">
+                <span class="material-symbols-outlined text-[28px] text-secondary" aria-hidden="true">qr_code_2</span>
                 <span class="mt-0.5 font-label-md text-[10px] font-semibold text-primary">QR Dokumen</span>
               </div>
 
-              <div class="flex min-w-0 flex-1 flex-col justify-between">
-                <div class="flex items-center">
-                  <span class="w-2 h-[1px] bg-black"></span>
-                  <span class="px-1.5 font-mono text-[9px] font-medium text-black whitespace-nowrap leading-none">digitally signed</span>
-                  <span class="flex-1 h-[1px] bg-black"></span>
+              <span class="w-[3px] self-stretch my-0.5 rounded-full bg-[#004B87] shrink-0" aria-hidden="true"></span>
+
+              <div class="flex min-w-0 flex-1 flex-col justify-between gap-1">
+                <div class="flex h-[52px] items-center justify-center overflow-hidden">
+                  <img id="signed-signature-preview" class="max-h-full max-w-full object-contain" <?= $hasActiveSignature ? 'src="' . htmlspecialchars($signaturePreviewUrl, ENT_QUOTES, 'UTF-8') . '"' : ''; ?> alt="Pratinjau tanda tangan pada stempel">
                 </div>
 
-                <div class="flex-1 flex items-center justify-center border-l border-r border-black px-2 py-1">
-                  <img id="signed-signature-preview" class="max-h-[48px] max-w-full object-contain" <?= $hasActiveSignature ? 'src="' . htmlspecialchars($signaturePreviewUrl, ENT_QUOTES, 'UTF-8') . '"' : ''; ?> alt="Pratinjau tanda tangan pada stempel">
-                </div>
-
-                <div class="flex items-center">
-                  <span class="w-2 h-[1px] bg-black"></span>
-                  <span class="px-1.5 font-mono text-[8px] text-slate-600 whitespace-nowrap leading-none">tandain.pnj.ac.id</span>
-                  <span class="flex-1 h-[1px] bg-black"></span>
+                <div class="text-left leading-tight text-[9px] text-slate-600">
+                  <p class="truncate">Ditandatangani secara elektronik</p>
+                  <p class="truncate">Tandain PNJ &middot; <?= htmlspecialchars(formatTanggalIndo(time(), 'datetime'), ENT_QUOTES, 'UTF-8'); ?></p>
                 </div>
               </div>
             </div>
