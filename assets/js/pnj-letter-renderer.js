@@ -464,6 +464,63 @@
     return snapshots;
   }
 
+  function buildOverlayEffectiveHeightMap(sheetEl, anchorSnapshots) {
+    const effectiveHeights = new Map();
+    const metrics = measureSheetMetrics(sheetEl);
+    const overlayEl = sheetEl ? sheetEl.querySelector('.pnj-signature-overlay') : null;
+
+    if (metrics && overlayEl && metrics.contentEl) {
+      const stampHeightPx = Math.round(SLOT_HEIGHT_MM * metrics.pxPerMm);
+      const children = Array.prototype.slice.call(metrics.contentEl.children || []);
+      let lastContentEl = null;
+
+      for (let i = children.length - 1; i >= 0; i--) {
+        const rect = children[i].getBoundingClientRect();
+
+        if (rect.height > 0) {
+          lastContentEl = children[i];
+          break;
+        }
+      }
+
+      const lastContentTop = lastContentEl
+        ? (lastContentEl.getBoundingClientRect().top - metrics.sheetRect.top) / metrics.renderScale
+        : 0;
+
+      overlayEl.querySelectorAll('[data-positioned-slot]').forEach(function (slotEl) {
+        const slotNum = slotEl.getAttribute('data-positioned-slot') || '';
+        const yOffsetVal = parseFloat(slotEl.getAttribute('data-slot-y-offset'));
+
+        if (Number.isFinite(yOffsetVal)) {
+          const slotHeightPx = slotEl.offsetHeight || stampHeightPx;
+
+          if (yOffsetVal < 0 && anchorSnapshots && anchorSnapshots[slotNum]) {
+            const snap = anchorSnapshots[slotNum];
+
+            if (snap.el && sheetEl.contains(snap.el)) {
+              const requiredHeight = snap.deltaFromTop + slotHeightPx;
+              const prevHeight = effectiveHeights.get(snap.el) || 0;
+
+              if (requiredHeight > prevHeight) {
+                effectiveHeights.set(snap.el, requiredHeight);
+              }
+            }
+          } else if (yOffsetVal >= 0 && yOffsetVal <= 60 && lastContentEl) {
+            const slotTopPx = metrics.contentBottomPx + (yOffsetVal * metrics.pxPerMm);
+            const requiredHeight = (slotTopPx + slotHeightPx) - lastContentTop;
+            const prevHeight = effectiveHeights.get(lastContentEl) || 0;
+
+            if (requiredHeight > prevHeight) {
+              effectiveHeights.set(lastContentEl, requiredHeight);
+            }
+          }
+        }
+      });
+    }
+
+    return effectiveHeights;
+  }
+
   function repositionOverlaySlots(sheetEl, options) {
     const opts = options && typeof options === 'object' ? options : {};
     const pageBreakSafe = Boolean(opts.pageBreakSafe);
@@ -539,11 +596,22 @@
             const pageBottomLimit = (startPage + 1) * pageHeightPx - bottomGuardPx;
 
             if (item.topPx + item.heightPx > pageBottomLimit) {
+              let rowStart = i;
+
+              while (
+                rowStart > 0
+                && Math.abs(item.topPx - items[rowStart - 1].topPx) <= 24
+                && Math.max(0, Math.floor(items[rowStart - 1].topPx / pageHeightPx)) === startPage
+              ) {
+                rowStart -= 1;
+              }
+
+              const rowTopPx = items[rowStart].topPx;
               const nextPageTop = (startPage + 1) * pageHeightPx + topMarginPx;
-              const pushPx = Math.ceil(nextPageTop - item.topPx);
+              const pushPx = Math.ceil(nextPageTop - rowTopPx);
 
               if (pushPx > 0) {
-                for (let j = i; j < items.length; j++) {
+                for (let j = rowStart; j < items.length; j++) {
                   items[j].topPx += pushPx;
                   items[j].el.style.top = items[j].topPx + 'px';
                 }
@@ -906,14 +974,16 @@
     }
   }
 
-  function processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin) {
+  function processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap) {
     const sheetRect = targetEl.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
     const elHeight = rect.height;
+    const mappedHeight = effectiveHeightMap && effectiveHeightMap.has(el) ? effectiveHeightMap.get(el) : 0;
+    const effectiveHeight = mappedHeight > elHeight ? mappedHeight : elHeight;
 
-    if (elHeight > 0 && elHeight < pageHeightPx * 0.85) {
+    if (effectiveHeight > 0 && effectiveHeight < pageHeightPx * 0.85) {
       const elTop = rect.top - sheetRect.top;
-      const elBottom = rect.bottom - sheetRect.top;
+      const elBottom = elTop + effectiveHeight;
       const startPage = Math.max(0, Math.floor(elTop / pageHeightPx));
       const pageBottomLimit = (startPage + 1) * pageHeightPx - bottomGuardPx;
 
@@ -933,14 +1003,16 @@
         const children = Array.prototype.slice.call(el.children || []);
 
         children.forEach(function (child) {
-          processBlockForPageBreaks(child, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin);
+          processBlockForPageBreaks(child, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap);
         });
       }
     }
   }
 
-  function applyContentPageBreakAvoidance(targetEl, pageHeightPx, targetWin) {
-    if (targetEl.scrollHeight > pageHeightPx + 2) {
+  function applyContentPageBreakAvoidance(targetEl, pageHeightPx, targetWin, effectiveHeightMap) {
+    const hasEffectiveHeights = Boolean(effectiveHeightMap && effectiveHeightMap.size > 0);
+
+    if (targetEl.scrollHeight > pageHeightPx + 2 || hasEffectiveHeights) {
       const contentEl = targetEl.querySelector('.pnj-letter-content') || targetEl.querySelector('.pnj-letter-body') || targetEl;
       const candidates = Array.prototype.slice.call(contentEl.children);
       const topMarginPx = (TOP_MARGIN_MM / PAGE_HEIGHT_MM) * pageHeightPx;
@@ -948,7 +1020,7 @@
       const activeWin = targetWin || window;
 
       candidates.forEach(function (el) {
-        processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin);
+        processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap);
       });
     }
   }
@@ -1085,9 +1157,14 @@
       const hasOverlay = Boolean(targetEl.querySelector('.pnj-signature-overlay [data-positioned-slot]'));
 
       if (hasOverlay) {
-        const anchorSnapshots = captureOverlayAnchors(targetEl);
+        repositionOverlaySlots(targetEl, {
+          pageBreakSafe: false
+        });
 
-        applyContentPageBreakAvoidance(targetEl, pageHeightPx, iframeWin);
+        const anchorSnapshots = captureOverlayAnchors(targetEl);
+        const effectiveHeightMap = buildOverlayEffectiveHeightMap(targetEl, anchorSnapshots);
+
+        applyContentPageBreakAvoidance(targetEl, pageHeightPx, iframeWin, effectiveHeightMap);
         repositionOverlaySlots(targetEl, {
           pageBreakSafe: true,
           anchorSnapshots: anchorSnapshots
