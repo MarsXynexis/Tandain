@@ -98,10 +98,14 @@ class DocumentTemplate
             ? $data['placeholders_schema']
             : json_encode($data['placeholders_schema'] ?? [], JSON_UNESCAPED_UNICODE);
 
+        $slotsJson = is_string($data['signature_slots'] ?? null)
+            ? $data['signature_slots']
+            : json_encode($data['signature_slots'] ?? [], JSON_UNESCAPED_UNICODE);
+
         $isActive = !empty($data['is_active']) ? 'true' : 'false';
 
         try {
-            $sql = "INSERT INTO " . $this->table . " (created_by, template_code, title, description, html_content, placeholders_schema, is_active) VALUES (:created_by, :template_code, :title, :description, :html_content, CAST(:placeholders_schema AS JSONB), :is_active) RETURNING id";
+            $sql = "INSERT INTO " . $this->table . " (created_by, template_code, title, description, html_content, placeholders_schema, signature_slots, is_active) VALUES (:created_by, :template_code, :title, :description, :html_content, CAST(:placeholders_schema AS JSONB), CAST(:signature_slots AS JSONB), :is_active) RETURNING id";
 
             $this->db->query($sql);
             $this->db->bind('created_by', $data['created_by']);
@@ -110,6 +114,7 @@ class DocumentTemplate
             $this->db->bind('description', $data['description'] ?? '');
             $this->db->bind('html_content', $data['html_content']);
             $this->db->bind('placeholders_schema', $schemaJson);
+            $this->db->bind('signature_slots', $slotsJson);
             $this->db->bind('is_active', $isActive);
 
             $row = $this->db->single();
@@ -132,10 +137,14 @@ class DocumentTemplate
                 ? $data['placeholders_schema']
                 : json_encode($data['placeholders_schema'] ?? [], JSON_UNESCAPED_UNICODE);
 
+            $slotsJson = is_string($data['signature_slots'] ?? null)
+                ? $data['signature_slots']
+                : json_encode($data['signature_slots'] ?? [], JSON_UNESCAPED_UNICODE);
+
             $isActive = !empty($data['is_active']) ? 'true' : 'false';
 
             try {
-                $sql = "UPDATE " . $this->table . " SET template_code = :template_code, title = :title, description = :description, html_content = :html_content, placeholders_schema = CAST(:placeholders_schema AS JSONB), is_active = :is_active, updated_at = CURRENT_TIMESTAMP WHERE id = :id";
+                $sql = "UPDATE " . $this->table . " SET template_code = :template_code, title = :title, description = :description, html_content = :html_content, placeholders_schema = CAST(:placeholders_schema AS JSONB), signature_slots = CAST(:signature_slots AS JSONB), is_active = :is_active, updated_at = CURRENT_TIMESTAMP WHERE id = :id";
 
                 $this->db->query($sql);
                 $this->db->bind('id', $id);
@@ -144,6 +153,7 @@ class DocumentTemplate
                 $this->db->bind('description', $data['description'] ?? '');
                 $this->db->bind('html_content', $data['html_content']);
                 $this->db->bind('placeholders_schema', $schemaJson);
+                $this->db->bind('signature_slots', $slotsJson);
                 $this->db->bind('is_active', $isActive);
 
                 $executed = $this->db->execute();

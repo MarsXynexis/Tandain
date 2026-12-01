@@ -84,6 +84,7 @@ CREATE TABLE document_templates (
     description TEXT,
     html_content TEXT NOT NULL,
     placeholders_schema JSONB,
+    signature_slots JSONB NOT NULL DEFAULT '[]'::jsonb,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
