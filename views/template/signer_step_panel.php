@@ -25,7 +25,7 @@
 
   <div id="signature-slots-container" class="space-y-2.5"></div>
 
-  <p class="text-xs text-on-surface-variant pt-1">Urutan tanda tangan mengikuti nomor slot. Tarik kotak TTD ke posisi yang diinginkan pada surat.</p>
+  <p class="text-xs text-on-surface-variant pt-1">Urutan tanda tangan mengikuti nomor slot. Klik "Tempatkan kotak" lalu geser bebas pada surat.</p>
 
 </div>
 
@@ -85,17 +85,14 @@
     </label>
 
     <div class="flex items-center gap-1.5 pt-1">
-      <button type="button" data-slot-drag draggable="true" class="btn-sm flex-1 inline-flex items-center justify-center gap-1 font-semibold cursor-grab active:cursor-grabbing transition-colors">
-        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">drag_indicator</span>
-        <span data-slot-drag-label>Tarik TTD 1</span>
+      <button type="button" data-slot-place-box class="btn-sm flex-1 inline-flex items-center justify-center gap-1 bg-brand hover:bg-brand-hover text-white font-semibold transition-colors">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add_box</span>
+        <span>Tempatkan kotak</span>
       </button>
 
-      <button type="button" data-slot-insert-cursor class="btn-sm inline-flex items-center justify-center border border-outline-variant bg-white hover:bg-surface-container-low text-primary font-semibold transition-colors" title="Sisipkan di posisi kursor pada surat">
-        Sisipkan
-      </button>
-
-      <button type="button" data-slot-remove-box class="btn-sm hidden items-center justify-center border border-outline-variant text-error hover:bg-error-container/40 font-semibold transition-colors" title="Cabut kotak dari surat">
-        Hapus
+      <button type="button" data-slot-remove-box class="btn-sm hidden flex-1 items-center justify-center gap-1 border border-outline-variant text-error hover:bg-error-container/40 font-semibold transition-colors" title="Cabut kotak dari surat">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete_outline</span>
+        <span>Hapus kotak</span>
       </button>
     </div>
 

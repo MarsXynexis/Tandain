@@ -209,7 +209,7 @@ $initialSlotsJson = json_encode(array_values(is_array($signatureSlotsList) ? $si
                 </div>
               </div>
 
-              <div class="w-full overflow-x-auto rounded-2xl bg-surface-container border border-outline-variant p-4 sm:p-6 flex justify-center shadow-inner">
+              <div id="builder-step1-editor-wrap" data-step-only="1" class="w-full overflow-x-auto rounded-2xl bg-surface-container border border-outline-variant p-4 sm:p-6 shadow-inner">
 
                 <article class="pnj-a4-sheet shadow-2xl bg-white" id="pnj-a4-visual-sheet" style="max-width: 210mm;">
 
@@ -233,6 +233,17 @@ $initialSlotsJson = json_encode(array_values(is_array($signatureSlotsList) ? $si
                   </footer>
 
                 </article>
+
+              </div>
+
+              <div id="builder-step2-stage-wrap" class="hidden w-full overflow-x-auto rounded-2xl bg-surface-container border border-outline-variant p-4 sm:p-6 shadow-inner">
+
+                <?php
+                $letterSheetId = 'pnj-a4-position-sheet';
+                $letterBodyId = 'pnj-letter-position-body';
+                $letterBodyHtml = '';
+                require 'views/templates/official_letter_frame.php';
+                ?>
 
               </div>
 
