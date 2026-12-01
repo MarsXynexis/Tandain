@@ -311,13 +311,13 @@ require_once 'views/layouts/header.php';
           $certEffectiveStatus = $signer['cert_effective_status'] ?? '';
 
           if ($certEffectiveStatus === 'REVOKED') {
-              $certStatusText = 'Dicabut';
+              $certStatusText = 'Dicabut sebelum penandatanganan';
           } elseif ($certEffectiveStatus === 'EXPIRED') {
-              $certStatusText = 'Kedaluwarsa';
+              $certStatusText = 'Kedaluwarsa saat penandatanganan';
           } elseif ($certEffectiveStatus === 'NOT_YET_VALID') {
-              $certStatusText = 'Belum berlaku';
+              $certStatusText = 'Belum berlaku saat penandatanganan';
           } elseif ($certEffectiveStatus === 'ACTIVE') {
-              $certStatusText = 'Aktif';
+              $certStatusText = !empty($signer['cert_history_note']) ? $signer['cert_history_note'] : 'Aktif (sah saat ditandatangani)';
           } else {
               $certStatusText = 'Tidak diketahui';
           }
