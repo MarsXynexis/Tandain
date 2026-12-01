@@ -93,6 +93,7 @@ $fileDescription = $isCompletedSigned ? 'Berkas surat resmi bertanda tangan elek
 
     <?php if ($canDispose): ?>
       <form class="flex flex-col gap-6" method="POST" action="/Tandain/triage/processDisposition" id="disposition-form" novalidate>
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
         <input type="hidden" name="document_id" value="<?= htmlspecialchars($document['id'], ENT_QUOTES, 'UTF-8'); ?>">
     <?php endif; ?>
 
@@ -336,6 +337,7 @@ $fileDescription = $isCompletedSigned ? 'Berkas surat resmi bertanda tangan elek
           </div>
 
           <form action="/Tandain/triage/reject" class="flex flex-col gap-4" method="POST">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
             <input name="document_id" type="hidden" value="<?= htmlspecialchars($document['id'], ENT_QUOTES, 'UTF-8'); ?>">
 
             <div>

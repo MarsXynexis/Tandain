@@ -182,6 +182,7 @@ if (!empty($searchTerm)) {
                       </a>
 
                       <form method="POST" action="/Tandain/template/toggle/<?= urlencode($tpl['id']); ?>" class="inline">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['csrf_token'] ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
                         <button type="submit" class="btn-sm btn-icon inline-flex items-center justify-center border border-outline-variant <?= $isActive ? 'text-[#b45309] hover:bg-amber-50' : 'text-[#15803d] hover:bg-green-50'; ?> transition-colors" title="<?= $isActive ? 'Nonaktifkan Template' : 'Aktifkan Template'; ?>" aria-label="<?= $isActive ? 'Nonaktifkan Template' : 'Aktifkan Template'; ?>">
                           <span class="material-symbols-outlined text-[17px]"><?= $isActive ? 'pause_circle' : 'play_circle'; ?></span>
                           <span class="sr-only"><?= $isActive ? 'Nonaktifkan' : 'Aktifkan'; ?></span>
@@ -189,6 +190,7 @@ if (!empty($searchTerm)) {
                       </form>
 
                       <form method="POST" action="/Tandain/template/delete/<?= urlencode($tpl['id']); ?>" class="inline" data-confirm-form>
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['csrf_token'] ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
                         <button type="submit" class="btn-sm btn-icon inline-flex items-center justify-center border border-outline-variant text-[#b91c1c] hover:bg-red-50 transition-colors" title="Hapus Template" aria-label="Hapus Template">
                           <span class="material-symbols-outlined text-[17px]">delete</span>
                           <span class="sr-only">Hapus</span>
