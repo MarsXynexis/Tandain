@@ -35,6 +35,10 @@
           <button id="pdf-zoom-in" type="button" class="flex items-center gap-2 bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Perbesar PDF">
             <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">zoom_in</span>
           </button>
+
+          <button id="pdf-zoom-reset" type="button" class="flex items-center bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant font-label-sm text-[11px] font-semibold text-primary hover:bg-surface-container transition-colors disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Reset zoom ke 100%">
+            Reset
+          </button>
         </div>
       </div>
 
@@ -79,6 +83,7 @@
       <p class="text-xs text-on-surface-variant pt-1">Kotak muncul di halaman yang sedang terlihat dan bisa digeser ke halaman mana pun.</p>
       <div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-outline-variant">
         <form method="POST" action="/Tandain/document/delete/<?= htmlspecialchars($documentId) ?>" class="inline" data-confirm-form>
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
           <button type="submit" class="btn-md inline-flex items-center gap-1 border border-outline-variant text-[#b91c1c] hover:bg-red-50 transition-colors" title="Hapus Draf">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
             <span>Hapus</span>
@@ -100,31 +105,12 @@
 
 </main>
 
-<?php
-$initialPositions = [];
-
-foreach ($signers as $s) {
-  $cx = (float) ($s['coord_x'] ?? 0);
-  $cy = (float) ($s['coord_y'] ?? 0);
-
-  if ($cx > 0 || $cy > 0) {
-    $initialPositions[] = [
-      'signer_id' => $s['id'],
-      'page' => max(1, (int) ($s['page_number'] ?? 1)),
-      'x' => $cx,
-      'y' => $cy,
-    ];
-  }
-}
-?>
-
 <script src="/Tandain/assets/js/pdf.min.js"></script>
 <script src="/Tandain/assets/js/signature-positioner.js"></script>
 <script>
   setupSignaturePositioner({
     pdfUrl: <?= json_encode($pdfUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
-    signerIds: <?= json_encode(array_column($signers, 'id'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
-    initialPositions: <?= json_encode($initialPositions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>
+    signerIds: <?= json_encode(array_column($signers, 'id'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>
   });
 </script>
 <?php $confirmation = ['title' => 'Hapus Draf Dokumen', 'message' => 'Hapus draf dokumen ini secara permanen?', 'action' => 'Hapus Draf']; ?>

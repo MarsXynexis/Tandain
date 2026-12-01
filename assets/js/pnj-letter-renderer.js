@@ -95,18 +95,6 @@
     return found;
   }
 
-  function renderSignatureSlot(slotNumber, isPreview) {
-    let html = '';
-
-    if (isPreview) {
-      html = '<span class="pnj-ttd-placeholder" data-ttd-slot="' + slotNumber + '">Slot TTD Elektronik ' + slotNumber + '</span>';
-    } else {
-      html = '<span class="pnj-ttd-space" data-ttd-slot="' + slotNumber + '" style="height: 75px; min-height: 75px; width: 100%; display: block;"></span>';
-    }
-
-    return html;
-  }
-
   function resolveRegularTagValue(rawKey, map) {
     const key = String(rawKey).trim().toLowerCase();
     let value = null;
@@ -148,34 +136,25 @@
     const sourceHtml = bodyHtml === undefined || bodyHtml === null ? '' : String(bodyHtml);
     const map = valuesMap && typeof valuesMap === 'object' ? valuesMap : {};
     const isPreview = Boolean(options && options.isPreview);
-    const tagPattern = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{(nama|nim|nik|nip|nomor_induk)\}/g;
+    const tagPattern = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
 
-    const outputHtml = sourceHtml.replace(tagPattern, function (fullMatch, doubleKey, singleKey) {
-      const rawKey = doubleKey || singleKey;
+    const outputHtml = sourceHtml.replace(tagPattern, function (fullMatch, rawKey) {
       const normalizedKey = String(rawKey).trim().toLowerCase();
-      const ttdMatch = normalizedKey.match(/^kolom_ttd_([1-9][0-9]*)$/);
+      const resolved = resolveRegularTagValue(rawKey, map);
       let replacement = '';
 
-      if (normalizedKey === 'qr_verifikasi') {
-        replacement = '';
-      } else if (ttdMatch) {
-        replacement = renderSignatureSlot(ttdMatch[1], isPreview);
-      } else {
-        const resolved = resolveRegularTagValue(rawKey, map);
-
-        if (hasNonEmptyValue(resolved)) {
-          replacement = formatEscapedText(resolved);
-        } else if (normalizedKey === 'nomor_surat') {
-          if (isPreview) {
-            replacement = '<span class="pnj-tag-placeholder">[Nomor Surat]</span>';
-          } else {
-            replacement = '';
-          }
-        } else if (isPreview) {
-          replacement = '<span class="pnj-tag-placeholder">[' + escapeHtml(rawKey) + ']</span>';
+      if (hasNonEmptyValue(resolved)) {
+        replacement = formatEscapedText(resolved);
+      } else if (normalizedKey === 'nomor_surat') {
+        if (isPreview) {
+          replacement = '<span class="pnj-tag-placeholder">[Nomor Surat]</span>';
         } else {
           replacement = '';
         }
+      } else if (isPreview) {
+        replacement = '<span class="pnj-tag-placeholder">[' + escapeHtml(rawKey) + ']</span>';
+      } else {
+        replacement = '';
       }
 
       return replacement;
@@ -523,50 +502,7 @@
     }
   }
 
-  function extractSignatureSlots(targetEl, captureWidth, totalPages, targetWin) {
-    const slots = [];
-    const seen = {};
-    const mmPerPx = 210 / captureWidth;
-    const sheetRect = targetEl.getBoundingClientRect();
-    const activeWin = targetWin || window;
-
-    targetEl.querySelectorAll('[data-ttd-slot]').forEach(function (el) {
-      const slotNum = parseInt(el.getAttribute('data-ttd-slot'), 10);
-
-      if (Number.isInteger(slotNum) && slotNum >= 1 && !seen[slotNum]) {
-        const rect = el.getBoundingClientRect();
-        const relLeftPx = rect.left - sheetRect.left;
-        const relTopPx = rect.top - sheetRect.top;
-        const centerYMM = (relTopPx + rect.height / 2) * mmPerPx;
-        const page = Math.max(1, Math.min(totalPages, Math.floor(centerYMM / 297) + 1));
-        const slotTopInPageMM = (relTopPx * mmPerPx) - ((page - 1) * 297);
-        const slotHeightMM = rect.height * mmPerPx;
-        const slotLeftMM = relLeftPx * mmPerPx;
-        const slotWidthMM = rect.width * mmPerPx;
-        const parentAlign = el.parentElement ? activeWin.getComputedStyle(el.parentElement).textAlign : '';
-        const rawLeftMM = parentAlign === 'center' ? slotLeftMM + (slotWidthMM - 58) / 2 : slotLeftMM;
-        const rawTopMM = slotTopInPageMM + Math.max(0, (slotHeightMM - 18) / 2);
-        const clampedLeftMM = Math.max(0, Math.min(rawLeftMM, 210 - 58));
-        const clampedTopMM = Math.max(0, Math.min(rawTopMM, 297 - 18));
-
-        seen[slotNum] = true;
-        slots.push({
-          slot: slotNum,
-          page: page,
-          x: Number((clampedLeftMM / 210).toFixed(6)),
-          y: Number((clampedTopMM / 297).toFixed(6))
-        });
-      }
-    });
-
-    slots.sort(function (a, b) {
-      return a.slot - b.slot;
-    });
-
-    return slots;
-  }
-
-  async function generatePdfWithSlots(sheetEl) {
+  async function generatePdfBlob(sheetEl) {
     const sourceEl = resolveElement(sheetEl);
 
     if (!sourceEl) {
@@ -595,7 +531,7 @@
 
     document.body.appendChild(iframe);
 
-    let output = null;
+    let outputBlob = null;
 
     try {
       const iframeWin = iframe.contentWindow;
@@ -625,9 +561,6 @@
 
       iframe.style.height = captureHeight + 'px';
 
-      const estimatedPages = Math.max(1, Math.ceil(((captureHeight * 210 / captureWidth) - 1) / 297));
-      const extractedSlots = extractSignatureSlots(targetEl, captureWidth, estimatedPages, iframeWin);
-
       const canvas = await window.html2canvas(targetEl, {
         scale: 2,
         useCORS: true,
@@ -647,7 +580,6 @@
       const pageHeight = 297;
       const imgWidth = pageWidth;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      let renderedPages = 1;
 
       if (imgHeight <= pageHeight + 1) {
         pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight));
@@ -661,37 +593,25 @@
         while (remainingHeight > 1) {
           yOffset -= pageHeight;
           pdf.addPage();
-          renderedPages += 1;
           pdf.addImage(imgData, 'JPEG', 0, yOffset, imgWidth, imgHeight);
           remainingHeight -= pageHeight;
         }
       }
 
-      output = {
-        blob: pdf.output('blob'),
-        slots: extractedSlots,
-        pageCount: renderedPages
-      };
+      outputBlob = pdf.output('blob');
     } finally {
       if (iframe.parentNode) {
         iframe.parentNode.removeChild(iframe);
       }
     }
 
-    return output;
-  }
-
-  async function generatePdfBlob(sheetEl) {
-    const result = await generatePdfWithSlots(sheetEl);
-
-    return result.blob;
+    return outputBlob;
   }
 
   window.PnjLetterRenderer = {
     replaceTags: replaceTags,
     renderIntoSheet: renderIntoSheet,
     generatePdfBlob: generatePdfBlob,
-    generatePdfWithSlots: generatePdfWithSlots,
     formatIndonesianDate: formatIndonesianDate
   };
 }(window, document));

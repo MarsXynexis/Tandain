@@ -451,6 +451,14 @@ $requesterEmail = $user['email'] ?? '-';
       }
     }
 
+    function updateSubmitButtonLabel() {
+      if (submitBtnText && !isSubmitting) {
+        submitBtnText.textContent = triageCheck.checked
+          ? 'Kirim ke Disposisi TU'
+          : 'Lanjut ke Atur Posisi TTE';
+      }
+    }
+
     function updateTriageState() {
       const on = triageCheck.checked;
 
@@ -465,6 +473,7 @@ $requesterEmail = $user['email'] ?? '-';
       }
 
       renumberSigners();
+      updateSubmitButtonLabel();
     }
 
     function getSelectedTemplate() {
@@ -772,10 +781,8 @@ $requesterEmail = $user['email'] ?? '-';
       if (submitBtnText) {
         if (active) {
           submitBtnText.textContent = 'Membuat PDF & Mengirim...';
-        } else if (submissionMode.value === 'template') {
-          submitBtnText.textContent = 'Buat & Ajukan Dokumen';
         } else {
-          submitBtnText.textContent = 'Lanjut ke Atur Posisi TTE';
+          updateSubmitButtonLabel();
         }
       }
     }
@@ -806,8 +813,8 @@ $requesterEmail = $user['email'] ?? '-';
       }
 
       syncTemplateInputsDisabledState();
+      updateSubmitButtonLabel();
 
-      submitBtnText.textContent = isTemplate ? 'Buat & Ajukan Dokumen' : 'Lanjut ke Atur Posisi TTE';
       pageSubtitle.textContent = isTemplate
         ? 'Pilih template resmi, lengkapi data surat, dan tinjau pratinjau A4 sebelum diajukan'
         : 'Unggah berkas PDF dan tentukan alur pihak penandatangan';
@@ -875,9 +882,7 @@ $requesterEmail = $user['email'] ?? '-';
 
             window.PnjLetterRenderer.renderIntoSheet(exportSheet, selected.html_content, exportValues, { isPreview: false });
 
-            const renderResult = await window.PnjLetterRenderer.generatePdfWithSlots(exportSheet);
-            const pdfBlob = renderResult ? renderResult.blob : null;
-            const extractedSlots = renderResult && Array.isArray(renderResult.slots) ? renderResult.slots : [];
+            const pdfBlob = await window.PnjLetterRenderer.generatePdfBlob(exportSheet);
 
             if (!pdfBlob || pdfBlob.size === 0) {
               throw new Error('Gagal menghasilkan berkas PDF dari template.');
@@ -913,37 +918,6 @@ $requesterEmail = $user['email'] ?? '-';
               selectedSigners.forEach((id) => {
                 formData.append('signers[]', id);
               });
-
-              if (extractedSlots.length > 0) {
-                const slotsByNumber = {};
-
-                extractedSlots.forEach((slotItem) => {
-                  const slotNumber = slotItem && Number.isInteger(Number(slotItem.slot)) ? Number(slotItem.slot) : 0;
-
-                  if (slotNumber >= 1 && !slotsByNumber[slotNumber]) {
-                    slotsByNumber[slotNumber] = slotItem;
-                  }
-                });
-
-                const autoPositions = [];
-
-                for (let i = 0; i < selectedSigners.length; i++) {
-                  const matchedSlot = slotsByNumber[i + 1];
-
-                  if (matchedSlot) {
-                    autoPositions.push({
-                      signer_id: selectedSigners[i],
-                      page: matchedSlot.page,
-                      x: matchedSlot.x,
-                      y: matchedSlot.y
-                    });
-                  }
-                }
-
-                if (autoPositions.length > 0) {
-                  formData.append('auto_positions', JSON.stringify(autoPositions));
-                }
-              }
             }
 
             const response = await fetch('/Tandain/document/create', {

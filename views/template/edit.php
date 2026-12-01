@@ -49,6 +49,8 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
 
       <form id="template-builder-form" method="POST" action="/Tandain/template/update/<?= urlencode($templateId); ?>" class="flex flex-col gap-6" novalidate>
 
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['csrf_token'] ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+
         <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-5">
 
           <div class="flex items-center justify-between pb-3 border-b border-surface-container">
@@ -238,8 +240,8 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
               <textarea id="html-content-hidden" name="html_content" class="hidden"><?= htmlspecialchars($htmlValue, ENT_QUOTES, 'UTF-8'); ?></textarea>
 
               <p class="font-body-sm text-xs text-on-surface-variant flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[16px] text-[#15803d]">check_circle</span>
-                <span>Naskah dinas wajib memuat minimal satu slot tanda tangan seperti <code class="font-code-tabular text-[#15803d] font-semibold">{{kolom_ttd_1}}</code>.</span>
+                <span class="material-symbols-outlined text-[16px] text-secondary">info</span>
+                <span>Posisi kotak TTE akan ditempatkan oleh pemohon atau Admin TU pada tahap Atur Posisi TTE setelah surat dibuat.</span>
               </p>
 
             </div>
@@ -264,12 +266,10 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
                 </div>
 
                 <div class="flex flex-col gap-1.5 pt-2.5 border-t border-outline-variant/60">
-                  <span class="text-xs font-semibold text-primary">Kedinasan &amp; Pengesahan</span>
+                  <span class="text-xs font-semibold text-primary">Kedinasan</span>
                   <div class="flex flex-wrap gap-1.5">
                     <button type="button" data-insert-tag="{{nomor_surat}}" title="Nomor naskah dinas resmi" class="btn-md inline-flex border border-outline-variant bg-white hover:border-[#bfdbfe] hover:bg-[#eff6ff] hover:text-[#004B87] text-primary font-code-tabular font-medium transition-colors shadow-sm">{{nomor_surat}}</button>
                     <button type="button" data-insert-tag="{{tanggal_surat}}" title="Tanggal naskah dinas" class="btn-md inline-flex border border-outline-variant bg-white hover:border-[#bfdbfe] hover:bg-[#eff6ff] hover:text-[#004B87] text-primary font-code-tabular font-medium transition-colors shadow-sm">{{tanggal_surat}}</button>
-                    <button type="button" data-insert-tag="{{kolom_ttd_1}}" title="Slot tanda tangan pejabat 1" class="btn-md inline-flex border border-[#bbf7d0] bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#15803d] font-code-tabular font-semibold transition-colors shadow-sm">{{kolom_ttd_1}}</button>
-                    <button type="button" data-insert-tag="{{kolom_ttd_2}}" title="Slot tanda tangan pejabat 2" class="btn-md inline-flex border border-[#bbf7d0] bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#15803d] font-code-tabular font-semibold transition-colors shadow-sm">{{kolom_ttd_2}}</button>
                   </div>
                 </div>
 

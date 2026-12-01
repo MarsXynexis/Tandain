@@ -22,6 +22,7 @@ class TemplateController extends Controller
         $data['stats'] = $templateModel->getTemplateStatistics();
         $data['search'] = $search;
         $data['current_status'] = $status;
+        $data['csrf_token'] = $this->getCsrfToken();
 
         $this->view('template/index', $data);
     }
@@ -43,6 +44,7 @@ class TemplateController extends Controller
         $data['user'] = $_SESSION['user'];
         $data['old'] = $old;
         $data['schemaFields'] = is_array($old['schema_fields'] ?? null) ? $old['schema_fields'] : [];
+        $data['csrf_token'] = $this->getCsrfToken();
 
         $this->view('template/create', $data);
     }
@@ -54,31 +56,37 @@ class TemplateController extends Controller
         $redirectUrl = '/Tandain/template';
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $templateModel = $this->model('DocumentTemplate');
-            $parsed = $this->parseAndValidateSubmission($templateModel);
-
-            if ($parsed['error'] !== '') {
-                $this->setFlash('error', $parsed['error']);
-
-                $_SESSION['template_old'] = $parsed['old'];
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.');
 
                 $redirectUrl = '/Tandain/template/create';
             } else {
-                $payload = $parsed['payload'];
-                $payload['created_by'] = $_SESSION['user']['id'];
+                $templateModel = $this->model('DocumentTemplate');
+                $parsed = $this->parseAndValidateSubmission($templateModel);
 
-                $createdId = $templateModel->createTemplate($payload);
-
-                if ($createdId) {
-                    $this->setFlash('success', 'Template "' . $payload['title'] . '" berhasil ditambahkan.');
-
-                    $redirectUrl = '/Tandain/template';
-                } else {
-                    $this->setFlash('error', 'Gagal menyimpan template surat.');
+                if ($parsed['error'] !== '') {
+                    $this->setFlash('error', $parsed['error']);
 
                     $_SESSION['template_old'] = $parsed['old'];
 
                     $redirectUrl = '/Tandain/template/create';
+                } else {
+                    $payload = $parsed['payload'];
+                    $payload['created_by'] = $_SESSION['user']['id'];
+
+                    $createdId = $templateModel->createTemplate($payload);
+
+                    if ($createdId) {
+                        $this->setFlash('success', 'Template "' . $payload['title'] . '" berhasil ditambahkan.');
+
+                        $redirectUrl = '/Tandain/template';
+                    } else {
+                        $this->setFlash('error', 'Gagal menyimpan template surat.');
+
+                        $_SESSION['template_old'] = $parsed['old'];
+
+                        $redirectUrl = '/Tandain/template/create';
+                    }
                 }
             }
         }
@@ -124,6 +132,7 @@ class TemplateController extends Controller
             $data['user'] = $_SESSION['user'];
             $data['template'] = $template;
             $data['schemaFields'] = $schemaFields;
+            $data['csrf_token'] = $this->getCsrfToken();
 
             $this->view('template/edit', $data);
         }
@@ -136,39 +145,45 @@ class TemplateController extends Controller
         $redirectUrl = '/Tandain/template';
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($id)) {
-            $templateModel = $this->model('DocumentTemplate');
-            $existing = $templateModel->getTemplateById($id);
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.');
 
-            if (empty($existing)) {
-                $this->setFlash('error', 'Template surat tidak ditemukan.');
+                $redirectUrl = '/Tandain/template/edit/' . rawurlencode((string) $id);
             } else {
-                $parsed = $this->parseAndValidateSubmission($templateModel, $id, (string) ($existing['html_content'] ?? ''));
+                $templateModel = $this->model('DocumentTemplate');
+                $existing = $templateModel->getTemplateById($id);
 
-                if ($parsed['error'] !== '') {
-                    $this->setFlash('error', $parsed['error']);
-
-                    $oldData = $parsed['old'];
-                    $oldData['id'] = $id;
-
-                    $_SESSION['template_old'] = $oldData;
-
-                    $redirectUrl = '/Tandain/template/edit/' . $id;
+                if (empty($existing)) {
+                    $this->setFlash('error', 'Template surat tidak ditemukan.');
                 } else {
-                    $updated = $templateModel->updateTemplate($id, $parsed['payload']);
+                    $parsed = $this->parseAndValidateSubmission($templateModel, $id, (string) ($existing['html_content'] ?? ''));
 
-                    if ($updated) {
-                        $this->setFlash('success', 'Template "' . $parsed['payload']['title'] . '" berhasil diperbarui.');
-
-                        $redirectUrl = '/Tandain/template';
-                    } else {
-                        $this->setFlash('error', 'Gagal memperbarui template surat.');
+                    if ($parsed['error'] !== '') {
+                        $this->setFlash('error', $parsed['error']);
 
                         $oldData = $parsed['old'];
                         $oldData['id'] = $id;
 
                         $_SESSION['template_old'] = $oldData;
 
-                        $redirectUrl = '/Tandain/template/edit/' . $id;
+                        $redirectUrl = '/Tandain/template/edit/' . rawurlencode((string) $id);
+                    } else {
+                        $updated = $templateModel->updateTemplate($id, $parsed['payload']);
+
+                        if ($updated) {
+                            $this->setFlash('success', 'Template "' . $parsed['payload']['title'] . '" berhasil diperbarui.');
+
+                            $redirectUrl = '/Tandain/template';
+                        } else {
+                            $this->setFlash('error', 'Gagal memperbarui template surat.');
+
+                            $oldData = $parsed['old'];
+                            $oldData['id'] = $id;
+
+                            $_SESSION['template_old'] = $oldData;
+
+                            $redirectUrl = '/Tandain/template/edit/' . rawurlencode((string) $id);
+                        }
                     }
                 }
             }
@@ -184,21 +199,25 @@ class TemplateController extends Controller
         $redirectUrl = '/Tandain/template';
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($id)) {
-            $templateModel = $this->model('DocumentTemplate');
-            $template = $templateModel->getTemplateById($id);
-
-            if (empty($template)) {
-                $this->setFlash('error', 'Template surat tidak ditemukan.');
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan coba kembali.');
             } else {
-                $toggled = $templateModel->toggleStatus($id);
+                $templateModel = $this->model('DocumentTemplate');
+                $template = $templateModel->getTemplateById($id);
 
-                if ($toggled) {
-                    $isCurrentlyActive = ($template['is_active'] === true || $template['is_active'] === 't' || $template['is_active'] === '1' || $template['is_active'] === 1);
-                    $statusLabel = $isCurrentlyActive ? 'dinonaktifkan' : 'diaktifkan';
-
-                    $this->setFlash('success', 'Template "' . $template['title'] . '" berhasil ' . $statusLabel . '.');
+                if (empty($template)) {
+                    $this->setFlash('error', 'Template surat tidak ditemukan.');
                 } else {
-                    $this->setFlash('error', 'Gagal mengubah status template surat.');
+                    $toggled = $templateModel->toggleStatus($id);
+
+                    if ($toggled) {
+                        $isCurrentlyActive = ($template['is_active'] === true || $template['is_active'] === 't' || $template['is_active'] === '1' || $template['is_active'] === 1);
+                        $statusLabel = $isCurrentlyActive ? 'dinonaktifkan' : 'diaktifkan';
+
+                        $this->setFlash('success', 'Template "' . $template['title'] . '" berhasil ' . $statusLabel . '.');
+                    } else {
+                        $this->setFlash('error', 'Gagal mengubah status template surat.');
+                    }
                 }
             }
         }
@@ -213,18 +232,22 @@ class TemplateController extends Controller
         $redirectUrl = '/Tandain/template';
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($id)) {
-            $templateModel = $this->model('DocumentTemplate');
-            $template = $templateModel->getTemplateById($id);
-
-            if (empty($template)) {
-                $this->setFlash('error', 'Template surat tidak ditemukan.');
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan coba kembali.');
             } else {
-                $deleted = $templateModel->deleteTemplate($id);
+                $templateModel = $this->model('DocumentTemplate');
+                $template = $templateModel->getTemplateById($id);
 
-                if ($deleted) {
-                    $this->setFlash('success', 'Template "' . $template['title'] . '" berhasil dihapus.');
+                if (empty($template)) {
+                    $this->setFlash('error', 'Template surat tidak ditemukan.');
                 } else {
-                    $this->setFlash('error', 'Gagal menghapus template surat.');
+                    $deleted = $templateModel->deleteTemplate($id);
+
+                    if ($deleted) {
+                        $this->setFlash('success', 'Template "' . $template['title'] . '" berhasil dihapus.');
+                    } else {
+                        $this->setFlash('error', 'Gagal menghapus template surat.');
+                    }
                 }
             }
         }
@@ -260,8 +283,6 @@ class TemplateController extends Controller
             $error = 'Konten HTML surat wajib diisi.';
         } elseif ($hasUnsafeHtml) {
             $error = 'Konten HTML surat mengandung tag atau atribut berbahaya yang tidak diizinkan.';
-        } elseif (!preg_match('/\{\{\s*kolom_ttd_[1-9][0-9]*\s*\}\}/i', $htmlContent)) {
-            $error = 'Konten HTML surat wajib memuat minimal satu slot tanda tangan seperti {{kolom_ttd_1}} atau {{kolom_ttd_2}}.';
         } elseif ($schemaResult['error'] !== '') {
             $error = $schemaResult['error'];
         }
@@ -319,7 +340,6 @@ class TemplateController extends Controller
             'nomor_surat',
             'document_number',
             'tanggal_surat',
-            'qr_verifikasi',
         ];
         $schemaFields = [];
         $usedKeys = [];
@@ -353,7 +373,7 @@ class TemplateController extends Controller
                     $error = 'Nama tag field dinamis ke-' . ($i + 1) . ' wajib diisi dengan karakter huruf atau angka.';
                 } elseif ($label === '') {
                     $error = 'Label tampilan field "' . $normalizedName . '" wajib diisi.';
-                } elseif (in_array($normalizedName, $reservedKeys, true) || preg_match('/\Akolom_ttd_\d+\z/', $normalizedName) === 1) {
+                } elseif (in_array($normalizedName, $reservedKeys, true)) {
                     $error = 'Kunci tag "' . $normalizedName . '" sudah dipakai oleh variabel sistem.';
                 } elseif (in_array($normalizedName, $usedKeys, true)) {
                     $error = 'Nama tag field "' . $normalizedName . '" tidak boleh duplikat.';

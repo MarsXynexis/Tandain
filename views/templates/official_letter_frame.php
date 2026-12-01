@@ -248,66 +248,6 @@ if (isset($letterBodyHtml) && is_string($letterBodyHtml)) {
     text-align: left;
   }
 
-  .pnj-signature-slot {
-    height: 75px;
-    min-height: 75px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    margin: 6px 0;
-  }
-
-  .pnj-ttd-placeholder {
-    width: 100%;
-    max-width: 220px;
-    height: 75px;
-    min-height: 75px;
-    border: 1px dashed #64748b;
-    background: #f8fafc;
-    color: #334155;
-    font-size: 8.5pt;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 6px;
-    border-radius: 3px;
-    margin: 4px auto;
-  }
-
-  .pnj-ttd-space {
-    width: 100%;
-    height: 75px;
-    min-height: 75px;
-    display: block;
-    margin: 4px 0;
-  }
-
-  .pnj-qr-placeholder {
-    width: 75px;
-    height: 75px;
-    min-height: 75px;
-    border: 1px dashed #64748b;
-    background: #f8fafc;
-    color: #334155;
-    font-size: 7.5pt;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 4px;
-    border-radius: 3px;
-  }
-
-  .pnj-qr-space {
-    width: 75px;
-    height: 75px;
-    min-height: 75px;
-    display: inline-block;
-  }
-
   .pnj-tag-placeholder {
     color: #1d4ed8;
     background: #eff6ff;
