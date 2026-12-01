@@ -256,6 +256,156 @@ if (isset($letterBodyHtml) && is_string($letterBodyHtml)) {
     font-weight: 600;
   }
 
+  .pnj-letter-body.pnj-editor-drop-active {
+    outline: 2px dashed #004B87;
+    outline-offset: 4px;
+    background: rgba(239, 246, 255, 0.35);
+  }
+
+  .pnj-letter-body div:has(> .pnj-editor-slot-box),
+  .pnj-letter-body div:has(> .pnj-ttd-block) {
+    height: auto !important;
+    min-height: 0 !important;
+    display: block !important;
+  }
+
+  .pnj-editor-slot-box {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    max-width: 220px;
+    min-height: 75px;
+    padding: 8px 24px 8px 10px;
+    margin: 4px 0;
+    border: 1.5px dashed #004B87;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #003865;
+    font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+    text-align: center;
+    line-height: 1.25;
+    cursor: grab;
+    user-select: none;
+    vertical-align: middle;
+  }
+
+  .pnj-editor-slot-box:active {
+    cursor: grabbing;
+  }
+
+  .pnj-editor-slot-title {
+    font-size: 9pt;
+    font-weight: 700;
+    color: #003865;
+  }
+
+  .pnj-editor-slot-sub {
+    font-size: 7.5pt;
+    font-weight: 500;
+    color: #475569;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pnj-editor-slot-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 9999px;
+    background: rgba(185, 28, 28, 0.12);
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .pnj-editor-slot-remove:hover {
+    background: #b91c1c;
+    color: #ffffff;
+  }
+
+  .pnj-ttd-block {
+    display: block;
+    width: 100%;
+    margin: 4px 0;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .pnj-ttd-placeholder {
+    width: 100%;
+    max-width: 220px;
+    height: 75px;
+    min-height: 75px;
+    border: 1px dashed #64748b;
+    background: #f8fafc;
+    color: #334155;
+    font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+    font-size: 8.5pt;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+    border-radius: 4px;
+    margin: 2px 0;
+  }
+
+  .pnj-ttd-space {
+    width: 100%;
+    height: 75px;
+    min-height: 75px;
+    display: block;
+    margin: 2px 0;
+  }
+
+  .pnj-ttd-signer-name {
+    display: block;
+    margin: 4px 0 0 0;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 11pt;
+    font-weight: 700;
+    text-decoration: underline;
+    color: #000000;
+    line-height: 1.3;
+  }
+
+  .pnj-ttd-signer-id {
+    display: block;
+    margin: 1px 0 0 0;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 11pt;
+    font-weight: 400;
+    color: #000000;
+    line-height: 1.3;
+  }
+
+  .pnj-ttd-signer-placeholder {
+    display: block;
+    margin: 4px 0 0 0;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5pt;
+    font-style: italic;
+    color: #1d4ed8;
+    line-height: 1.3;
+  }
+
   .pnj-tembusan {
     margin-top: 18px;
     font-size: 10pt;
