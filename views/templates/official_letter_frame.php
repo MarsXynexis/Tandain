@@ -259,7 +259,18 @@ if (isset($letterBodyHtml) && is_string($letterBodyHtml)) {
   .pnj-letter-body.pnj-editor-drop-active {
     outline: 2px dashed #004B87;
     outline-offset: 4px;
-    background: rgba(239, 246, 255, 0.35);
+    background: rgba(239, 246, 255, 0.25);
+  }
+
+  .pnj-letter-body td.pnj-editor-cell-drop,
+  .pnj-letter-body th.pnj-editor-cell-drop {
+    outline: 1.5px dashed #004B87;
+    outline-offset: 2px;
+    background: rgba(239, 246, 255, 0.45);
+  }
+
+  .pnj-editor-slot-box.is-dragging {
+    opacity: 0.35;
   }
 
   .pnj-letter-body div:has(> .pnj-editor-slot-box),

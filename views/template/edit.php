@@ -177,7 +177,7 @@ $initialSlotsJson = json_encode(array_values(is_array($signatureSlotsList) ? $si
                 }
               </style>
 
-              <div class="lg:sticky lg:top-20 z-20 bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 shadow-sm flex items-center justify-between gap-2">
+              <div data-step-only="1" class="lg:sticky lg:top-20 z-20 bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 shadow-sm flex items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-1">
                   <button type="button" data-cmd="bold" title="Tebal (Ctrl+B)" class="p-1.5 rounded-lg border border-outline-variant bg-surface-container-low hover:bg-surface-container text-primary transition-colors">
                     <span class="material-symbols-outlined text-[18px]">format_bold</span>

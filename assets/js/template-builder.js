@@ -98,6 +98,8 @@ function setupTemplateBuilder(config) {
   let signatureSlots = [];
   let activePickerSlotIndex = -1;
   let draggedSlotNumber = 0;
+  let dragGrabOffsetX = 110;
+  let hoveredDropCell = null;
 
   function serializeEditorHtml() {
     let serialized = '';
@@ -1081,9 +1083,87 @@ function setupTemplateBuilder(config) {
   function removeSlotBoxFromEditor(slotNumber) {
     if (editableEl) {
       editableEl.querySelectorAll('[data-editor-slot="' + slotNumber + '"]').forEach(function (box) {
+        const parentEl = box.parentElement;
         box.remove();
+
+        if (
+          parentEl
+          && parentEl !== editableEl
+          && parentEl.hasAttribute('data-ttd-anchor')
+          && parentEl.textContent.trim() === ''
+          && parentEl.querySelectorAll('[data-editor-slot]').length === 0
+        ) {
+          parentEl.remove();
+        }
       });
     }
+  }
+
+  function clearDropHighlight() {
+    if (editableEl) {
+      editableEl.classList.remove('pnj-editor-drop-active');
+      editableEl.querySelectorAll('.is-dragging').forEach(function (el) {
+        el.classList.remove('is-dragging');
+      });
+    }
+
+    if (hoveredDropCell) {
+      hoveredDropCell.classList.remove('pnj-editor-cell-drop');
+      hoveredDropCell = null;
+    }
+  }
+
+  function resolveDropTableCell(clientX, clientY) {
+    let cell = null;
+
+    if (editableEl) {
+      const targetEl = document.elementFromPoint(clientX, clientY);
+
+      if (targetEl && editableEl.contains(targetEl)) {
+        const directCell = targetEl.closest('td, th');
+
+        if (directCell && editableEl.contains(directCell)) {
+          cell = directCell;
+        }
+      }
+
+      if (!cell) {
+        const cells = editableEl.querySelectorAll('td, th');
+
+        for (let i = 0; i < cells.length; i++) {
+          const rect = cells[i].getBoundingClientRect();
+
+          if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom + 24) {
+            cell = cells[i];
+            break;
+          }
+        }
+      }
+    }
+
+    return cell;
+  }
+
+  function resolveTopLevelBlockAtY(clientY) {
+    let matchedBlock = null;
+    let insertBefore = false;
+
+    if (editableEl) {
+      const children = Array.prototype.slice.call(editableEl.children);
+
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i];
+        const rect = child.getBoundingClientRect();
+
+        if (clientY <= rect.bottom) {
+          matchedBlock = child;
+          insertBefore = clientY < (rect.top + rect.height / 2);
+          break;
+        }
+      }
+    }
+
+    return { block: matchedBlock, before: insertBefore };
   }
 
   function isInsideSlotBox(node) {
@@ -1140,6 +1220,72 @@ function setupTemplateBuilder(config) {
     return range;
   }
 
+  function placeSlotBoxAtDropPoint(slotNumber, clientX, clientY) {
+    if (editableEl && Number.isInteger(slotNumber) && slotNumber >= 1) {
+      const targetCell = resolveDropTableCell(clientX, clientY);
+      const box = createEditorSlotElement(slotNumber);
+
+      if (targetCell) {
+        removeSlotBoxFromEditor(slotNumber);
+
+        const cellWrap = document.createElement('div');
+        cellWrap.setAttribute('data-ttd-anchor', '1');
+        cellWrap.style.margin = '4px 0';
+        cellWrap.appendChild(box);
+        targetCell.appendChild(cellWrap);
+      } else {
+        const bodyRect = editableEl.getBoundingClientRect();
+        const bodyStyle = window.getComputedStyle(editableEl);
+        const padLeft = parseFloat(bodyStyle.paddingLeft) || 0;
+        const padRight = parseFloat(bodyStyle.paddingRight) || 0;
+        const contentWidth = Math.max(240, bodyRect.width - padLeft - padRight);
+        const boxWidth = Math.min(220, contentWidth);
+        const rawLeftPx = (clientX - dragGrabOffsetX) - (bodyRect.left + padLeft);
+        const clampedLeftPx = Math.max(0, Math.min(rawLeftPx, Math.max(0, contentWidth - boxWidth)));
+        const rawPercent = (clampedLeftPx / contentWidth) * 100;
+        const leftPercent = rawPercent < 2.5 ? 0 : Number(rawPercent.toFixed(2));
+
+        const dropTarget = resolveTopLevelBlockAtY(clientY);
+        const anchorWrap = document.createElement('div');
+        anchorWrap.setAttribute('data-ttd-anchor', '1');
+        anchorWrap.style.margin = '4px 0';
+
+        if (leftPercent > 0) {
+          anchorWrap.style.paddingLeft = leftPercent + '%';
+        }
+
+        anchorWrap.appendChild(box);
+
+        if (dropTarget.block && dropTarget.block.parentNode === editableEl) {
+          const marker = document.createElement('span');
+          marker.setAttribute('data-drop-marker', '1');
+
+          if (dropTarget.before) {
+            editableEl.insertBefore(marker, dropTarget.block);
+          } else {
+            editableEl.insertBefore(marker, dropTarget.block.nextSibling);
+          }
+
+          removeSlotBoxFromEditor(slotNumber);
+
+          if (marker.parentNode) {
+            marker.parentNode.replaceChild(anchorWrap, marker);
+          } else {
+            editableEl.appendChild(anchorWrap);
+          }
+        } else {
+          removeSlotBoxFromEditor(slotNumber);
+          editableEl.appendChild(anchorWrap);
+        }
+      }
+
+      ensureTrailingParagraph();
+      refreshEditorSlotBoxes();
+      refreshSlotPlacementBadges();
+      syncHiddenInput();
+    }
+  }
+
   function placeSlotBoxAtRange(slotNumber, range) {
     if (editableEl && Number.isInteger(slotNumber) && slotNumber >= 1) {
       const box = createEditorSlotElement(slotNumber);
@@ -1161,6 +1307,7 @@ function setupTemplateBuilder(config) {
         removeSlotBoxFromEditor(slotNumber);
 
         const wrap = document.createElement('div');
+        wrap.setAttribute('data-ttd-anchor', '1');
         wrap.style.margin = '4px 0';
         wrap.appendChild(box);
         editableEl.appendChild(wrap);
@@ -1209,20 +1356,41 @@ function setupTemplateBuilder(config) {
         const slotNum = index + 1;
         const isPlaced = Boolean(placedMap[slotNum]);
         const statusEl = card.querySelector('[data-slot-status]');
+        const dragBtn = card.querySelector('[data-slot-drag]');
+        const dragLabel = card.querySelector('[data-slot-drag-label]');
+        const insertBtn = card.querySelector('[data-slot-insert-cursor]');
         const removeBoxBtn = card.querySelector('[data-slot-remove-box]');
 
         if (statusEl) {
           if (isPlaced) {
             statusEl.textContent = 'Sudah ditempatkan';
-            statusEl.className = 'inline-flex items-center gap-1 rounded-full bg-[#dcfce7] px-2 py-0.5 text-[11px] font-semibold text-[#15803d]';
+            statusEl.className = 'text-xs font-medium text-[#15803d]';
           } else {
             statusEl.textContent = 'Belum ditempatkan';
-            statusEl.className = 'inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant';
+            statusEl.className = 'text-xs text-on-surface-variant';
           }
+        }
+
+        if (dragBtn) {
+          if (isPlaced) {
+            dragBtn.className = 'btn-sm flex-1 inline-flex items-center justify-center gap-1 border border-outline-variant bg-surface-container-low hover:bg-surface-container text-primary font-semibold cursor-grab active:cursor-grabbing transition-colors';
+          } else {
+            dragBtn.className = 'btn-sm flex-1 inline-flex items-center justify-center gap-1 bg-brand hover:bg-brand-hover text-white font-semibold cursor-grab active:cursor-grabbing transition-colors';
+          }
+        }
+
+        if (dragLabel) {
+          dragLabel.textContent = isPlaced ? 'Geser TTD ' + slotNum : 'Tarik TTD ' + slotNum;
+        }
+
+        if (insertBtn) {
+          insertBtn.classList.toggle('hidden', isPlaced);
+          insertBtn.classList.toggle('inline-flex', !isPlaced);
         }
 
         if (removeBoxBtn) {
           removeBoxBtn.classList.toggle('hidden', !isPlaced);
+          removeBoxBtn.classList.toggle('inline-flex', isPlaced);
         }
       });
     }
@@ -1365,12 +1533,11 @@ function setupTemplateBuilder(config) {
 
         if (card) {
           const badge = card.querySelector('[data-slot-badge]');
-          const heading = card.querySelector('[data-slot-heading]');
           const upBtn = card.querySelector('[data-slot-up]');
           const downBtn = card.querySelector('[data-slot-down]');
           const removeBtn = card.querySelector('[data-slot-remove]');
           const labelInput = card.querySelector('[data-slot-input="label"]');
-          const modeSelect = card.querySelector('[data-slot-input="mode"]');
+          const modeButtons = Array.prototype.slice.call(card.querySelectorAll('[data-slot-mode-btn]'));
           const fixedWrap = card.querySelector('[data-slot-fixed-wrap]');
           const requesterWrap = card.querySelector('[data-slot-requester-wrap]');
           const allowSelfInput = card.querySelector('[data-slot-input="allow_self"]');
@@ -1378,19 +1545,14 @@ function setupTemplateBuilder(config) {
           const signerName = card.querySelector('[data-slot-signer-name]');
           const signerMeta = card.querySelector('[data-slot-signer-meta]');
           const signerWarning = card.querySelector('[data-slot-signer-warning]');
+          const changeSignerBtn = card.querySelector('[data-slot-change-signer]');
           const pickBtn = card.querySelector('[data-slot-pick-signer]');
-          const pickLabel = card.querySelector('[data-slot-pick-label]');
           const dragBtn = card.querySelector('[data-slot-drag]');
-          const dragLabel = card.querySelector('[data-slot-drag-label]');
           const insertBtn = card.querySelector('[data-slot-insert-cursor]');
           const removeBoxBtn = card.querySelector('[data-slot-remove-box]');
 
           if (badge) {
             badge.textContent = String(slotNum);
-          }
-
-          if (heading) {
-            heading.textContent = 'Slot TTD ' + slotNum;
           }
 
           if (upBtn) {
@@ -1422,26 +1584,38 @@ function setupTemplateBuilder(config) {
             });
           }
 
-          if (modeSelect) {
-            modeSelect.value = slot.mode === 'FIXED' ? 'FIXED' : 'REQUESTER';
-            modeSelect.addEventListener('change', function () {
-              signatureSlots[index].mode = modeSelect.value === 'FIXED' ? 'FIXED' : 'REQUESTER';
-
-              if (signatureSlots[index].mode !== 'FIXED') {
-                signatureSlots[index].signer_id = null;
-                signatureSlots[index].signer = null;
-              } else {
-                signatureSlots[index].allow_self = false;
-              }
-
-              closeSharedSignerPicker();
-              renderSignatureSlotCards();
-              refreshEditorSlotBoxes();
-              syncHiddenInput();
-            });
-          }
-
           const isFixed = slot.mode === 'FIXED';
+
+          modeButtons.forEach(function (btn) {
+            const btnMode = btn.getAttribute('data-slot-mode-btn');
+            const isSelected = (btnMode === 'FIXED') === isFixed;
+
+            if (isSelected) {
+              btn.className = 'py-1.5 px-2 rounded-md text-xs font-semibold bg-white text-primary shadow-sm transition-colors';
+            } else {
+              btn.className = 'py-1.5 px-2 rounded-md text-xs font-medium text-on-surface-variant hover:text-primary transition-colors';
+            }
+
+            btn.addEventListener('click', function () {
+              const nextMode = btnMode === 'FIXED' ? 'FIXED' : 'REQUESTER';
+
+              if (signatureSlots[index].mode !== nextMode) {
+                signatureSlots[index].mode = nextMode;
+
+                if (nextMode !== 'FIXED') {
+                  signatureSlots[index].signer_id = null;
+                  signatureSlots[index].signer = null;
+                } else {
+                  signatureSlots[index].allow_self = false;
+                }
+
+                closeSharedSignerPicker();
+                renderSignatureSlotCards();
+                refreshEditorSlotBoxes();
+                syncHiddenInput();
+              }
+            });
+          });
 
           if (fixedWrap) {
             fixedWrap.classList.toggle('hidden', !isFixed);
@@ -1460,48 +1634,44 @@ function setupTemplateBuilder(config) {
             });
           }
 
-          if (isFixed && signerBox) {
-            if (slot.signer && slot.signer.full_name) {
-              signerBox.classList.remove('hidden');
+          const hasSelectedSigner = Boolean(isFixed && slot.signer && slot.signer.full_name);
 
+          if (isFixed && signerBox) {
+            signerBox.classList.toggle('hidden', !hasSelectedSigner);
+
+            if (hasSelectedSigner) {
               if (signerName) {
                 signerName.textContent = slot.signer.full_name;
               }
 
               if (signerMeta) {
-                const affiliation = formatSignerAffiliation(slot.signer);
-                signerMeta.textContent = [slot.signer.email, slot.signer.identity_number, affiliation].filter(Boolean).join(' • ');
+                signerMeta.textContent = [slot.signer.identity_number, slot.signer.email].filter(Boolean).join(' • ');
               }
 
               if (signerWarning) {
                 signerWarning.classList.toggle('hidden', slot.signer.is_assignable !== false);
               }
-
-              if (pickLabel) {
-                pickLabel.textContent = 'Ganti Penandatangan';
-              }
-            } else {
-              signerBox.classList.add('hidden');
-
-              if (pickLabel) {
-                pickLabel.textContent = 'Pilih Penandatangan';
-              }
             }
           }
 
           if (pickBtn) {
+            pickBtn.classList.toggle('hidden', hasSelectedSigner);
+            pickBtn.classList.toggle('inline-flex', !hasSelectedSigner);
             pickBtn.addEventListener('click', function () {
               openSignerPickerForSlot(index);
             });
           }
 
-          if (dragLabel) {
-            dragLabel.textContent = 'Tarik TTD ' + slotNum;
+          if (changeSignerBtn) {
+            changeSignerBtn.addEventListener('click', function () {
+              openSignerPickerForSlot(index);
+            });
           }
 
           if (dragBtn) {
             dragBtn.addEventListener('dragstart', function (event) {
               draggedSlotNumber = slotNum;
+              dragGrabOffsetX = 110;
 
               if (event.dataTransfer) {
                 event.dataTransfer.setData('text/plain', 'tandain-slot-' + slotNum);
@@ -1511,10 +1681,7 @@ function setupTemplateBuilder(config) {
 
             dragBtn.addEventListener('dragend', function () {
               draggedSlotNumber = 0;
-
-              if (editableEl) {
-                editableEl.classList.remove('pnj-editor-drop-active');
-              }
+              clearDropHighlight();
             });
           }
 
@@ -1771,7 +1938,10 @@ function setupTemplateBuilder(config) {
         const slotNum = parseInt(slotBox.getAttribute('data-editor-slot'), 10);
 
         if (Number.isInteger(slotNum) && slotNum >= 1) {
+          const boxRect = slotBox.getBoundingClientRect();
           draggedSlotNumber = slotNum;
+          dragGrabOffsetX = Math.max(0, Math.min(e.clientX - boxRect.left, boxRect.width || 220));
+          slotBox.classList.add('is-dragging');
 
           if (e.dataTransfer) {
             e.dataTransfer.setData('text/plain', 'tandain-slot-' + slotNum);
@@ -1779,6 +1949,11 @@ function setupTemplateBuilder(config) {
           }
         }
       }
+    });
+
+    editableEl.addEventListener('dragend', function () {
+      draggedSlotNumber = 0;
+      clearDropHighlight();
     });
 
     editableEl.addEventListener('dragover', function (e) {
@@ -1790,18 +1965,29 @@ function setupTemplateBuilder(config) {
         }
 
         editableEl.classList.add('pnj-editor-drop-active');
+
+        const cell = resolveDropTableCell(e.clientX, e.clientY);
+
+        if (hoveredDropCell && hoveredDropCell !== cell) {
+          hoveredDropCell.classList.remove('pnj-editor-cell-drop');
+        }
+
+        if (cell) {
+          cell.classList.add('pnj-editor-cell-drop');
+          hoveredDropCell = cell;
+        } else {
+          hoveredDropCell = null;
+        }
       }
     });
 
     editableEl.addEventListener('dragleave', function (e) {
       if (e.target === editableEl) {
-        editableEl.classList.remove('pnj-editor-drop-active');
+        clearDropHighlight();
       }
     });
 
     editableEl.addEventListener('drop', function (e) {
-      editableEl.classList.remove('pnj-editor-drop-active');
-
       let slotNum = draggedSlotNumber;
 
       if (slotNum < 1 && e.dataTransfer) {
@@ -1813,12 +1999,13 @@ function setupTemplateBuilder(config) {
         }
       }
 
+      clearDropHighlight();
+
       if (slotNum >= 1) {
         e.preventDefault();
         draggedSlotNumber = 0;
 
-        const range = resolveDropRange(e.clientX, e.clientY);
-        placeSlotBoxAtRange(slotNum, range);
+        placeSlotBoxAtDropPoint(slotNum, e.clientX, e.clientY);
       }
     });
 
