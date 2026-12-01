@@ -8,6 +8,8 @@ function setupTemplateBuilder(config) {
   const SLOT_WIDTH_MM = 58;
   const SLOT_HEIGHT_MM = 18;
   const STEP2_MIN_SPACER_PX = 180;
+  const MIN_Y_OFFSET_MM = -3000;
+  const MAX_Y_OFFSET_MM = 500;
 
   const DEFAULT_INITIAL_BODY = '<div class="pnj-letter-heading" style="text-align: center; margin: 0 0 16px 0;">\n  <p style="margin: 0; font-size: 11pt; font-weight: 700;"><u>SURAT KETERANGAN</u></p>\n  <p style="margin: 2px 0 0 0; font-size: 10.5pt;">Nomor {{nomor_surat}}</p>\n</div>\n<p style="text-align: justify; margin: 0 0 10px 0;">Yang bertanda tangan di bawah ini menerangkan dengan sesungguhnya bahwa:</p>\n<table style="width: 100%; border-collapse: collapse; margin: 10px 0 14px 0;">\n  <tr>\n    <td style="width: 160px; padding: 2px 0; vertical-align: top;">Nama Lengkap</td>\n    <td style="width: 16px; padding: 2px 0; vertical-align: top; text-align: center;">:</td>\n    <td style="padding: 2px 0; vertical-align: top; font-weight: 700;">{{nama_lengkap}}</td>\n  </tr>\n  <tr>\n    <td style="padding: 2px 0; vertical-align: top;">NIM / NIP</td>\n    <td style="padding: 2px 0; vertical-align: top; text-align: center;">:</td>\n    <td style="padding: 2px 0; vertical-align: top;">{{nomor_induk}}</td>\n  </tr>\n  <tr>\n    <td style="padding: 2px 0; vertical-align: top;">Program Studi</td>\n    <td style="padding: 2px 0; vertical-align: top; text-align: center;">:</td>\n    <td style="padding: 2px 0; vertical-align: top;">{{program_studi}}</td>\n  </tr>\n</table>\n<p style="text-align: justify; margin: 0 0 10px 0;">Adalah benar mahasiswa terdaftar aktif di Politeknik Negeri Jakarta pada semester berjalan.</p>\n<p style="text-align: justify; margin: 0 0 20px 0;">Demikian surat keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>\n<table style="width: 100%; border-collapse: collapse; margin-top: 24px; page-break-inside: avoid;">\n  <tr>\n    <td style="width: 50%;"></td>\n    <td style="width: 50%; vertical-align: top; text-align: left; padding-left: 10px;">\n      <p style="margin: 0 0 2px 0;">Depok, {{tanggal_surat}}</p>\n      <p style="margin: 0 0 4px 0;">Ketua Jurusan Teknik Informatika dan Komputer,</p>\n      <div data-slot-anchor="1" style="height: 1px;"></div>\n    </td>\n  </tr>\n</table>\n';
 
@@ -120,11 +122,31 @@ function setupTemplateBuilder(config) {
     );
   }
 
+  function cleanTrailingEmptyParagraphs(rawHtml) {
+    const tempWrap = document.createElement('div');
+    tempWrap.innerHTML = String(rawHtml || '');
+
+    let lastChild = tempWrap.lastElementChild;
+
+    while (
+      lastChild
+      && lastChild.tagName === 'P'
+      && lastChild.textContent.trim() === ''
+      && !lastChild.querySelector('img, table, hr, input, [data-slot-anchor]')
+    ) {
+      lastChild.remove();
+      lastChild = tempWrap.lastElementChild;
+    }
+
+    return tempWrap.innerHTML.trim();
+  }
+
   function serializeEditorHtml() {
     let serialized = '';
 
     if (editableEl) {
-      serialized = editableEl.innerHTML.replace(/\{\{\s*kolom_ttd_[1-9][0-9]*\s*\}\}/gi, '').trim();
+      const stripped = editableEl.innerHTML.replace(/\{\{\s*kolom_ttd_[1-9][0-9]*\s*\}\}/gi, '');
+      serialized = cleanTrailingEmptyParagraphs(stripped);
     }
 
     return serialized;
@@ -1034,7 +1056,7 @@ function setupTemplateBuilder(config) {
       const anchors = Array.prototype.slice.call(editableEl.querySelectorAll('[data-slot-anchor]'));
 
       if (anchors.length > 0 && exportSheetEl && window.PnjLetterRenderer) {
-        const rawWithAnchors = editableEl.innerHTML;
+        const rawWithAnchors = cleanTrailingEmptyParagraphs(editableEl.innerHTML);
 
         window.PnjLetterRenderer.renderIntoSheet(exportSheetEl, rawWithAnchors, buildSampleValues(), {
           isPreview: true,
@@ -1077,17 +1099,19 @@ function setupTemplateBuilder(config) {
             anchorEl.removeAttribute('data-slot-anchor');
             anchorEl.removeAttribute('data-keep-spacer');
           } else {
-            const parentEl = anchorEl.parentElement;
+            let parentEl = anchorEl.parentElement;
             anchorEl.remove();
 
-            if (
+            while (
               parentEl
               && parentEl !== editableEl
               && parentEl.tagName === 'DIV'
               && parentEl.textContent.trim() === ''
               && parentEl.children.length === 0
             ) {
+              const nextParent = parentEl.parentElement;
               parentEl.remove();
+              parentEl = nextParent;
             }
           }
         });
@@ -1104,8 +1128,11 @@ function setupTemplateBuilder(config) {
 
           if (refMetrics) {
             measuredAnchors.forEach(function (item) {
+              const rawYOffset = (item.relTopPx - refMetrics.contentBottomPx) / refMetrics.pxPerMm;
+              const clampedYOffset = Math.max(MIN_Y_OFFSET_MM, Math.min(rawYOffset, MAX_Y_OFFSET_MM));
+
               signatureSlots[item.slotIndex].x = item.x;
-              signatureSlots[item.slotIndex].y_offset = Number(((item.relTopPx - refMetrics.contentBottomPx) / refMetrics.pxPerMm).toFixed(2));
+              signatureSlots[item.slotIndex].y_offset = Number(clampedYOffset.toFixed(2));
             });
           }
         }
@@ -1242,22 +1269,42 @@ function setupTemplateBuilder(config) {
           const metrics = window.PnjLetterRenderer.measureSheetMetrics(positionSheetEl);
 
           if (metrics) {
-            const footerEl = positionSheetEl.querySelector('.pnj-letter-footer');
-            const footerGuardPx = footerEl ? (footerEl.offsetHeight + 24) : 60;
-            const sheetHeightPx = positionSheetEl.offsetHeight || 1123;
             const maxX = Math.max(0, metrics.sheetWidthPx - boxEl.offsetWidth);
-            const maxY = Math.max(0, sheetHeightPx - footerGuardPx - boxEl.offsetHeight);
+            const minYPx = Math.max(0, metrics.contentBottomPx + (MIN_Y_OFFSET_MM * metrics.pxPerMm));
+            const maxYPx = Math.max(minYPx, metrics.contentBottomPx + (MAX_Y_OFFSET_MM * metrics.pxPerMm));
             let xPx = (ev.clientX - metrics.sheetRect.left - grabOffsetX) / metrics.renderScale;
             let yPx = (ev.clientY - metrics.sheetRect.top - grabOffsetY) / metrics.renderScale;
 
             xPx = Math.max(0, Math.min(xPx, maxX));
-            yPx = Math.max(0, Math.min(yPx, maxY));
+            yPx = Math.max(minYPx, Math.min(yPx, maxYPx));
 
             boxEl.style.left = xPx + 'px';
             boxEl.style.top = yPx + 'px';
 
+            const spacerEl = positionSheetEl.querySelector('.pnj-signature-flow-spacer');
+
+            if (spacerEl) {
+              let maxSlotBottomPx = metrics.contentBottomPx;
+
+              positionSheetEl.querySelectorAll('[data-positioned-slot]').forEach(function (otherEl) {
+                const otherTop = parseFloat(otherEl.style.top) || 0;
+                const otherBottom = otherTop + (otherEl.offsetHeight || 0);
+
+                if (otherBottom > maxSlotBottomPx) {
+                  maxSlotBottomPx = otherBottom;
+                }
+              });
+
+              const neededSpacerPx = maxSlotBottomPx > metrics.contentBottomPx
+                ? Math.ceil(maxSlotBottomPx - metrics.contentBottomPx) + 14
+                : 0;
+
+              spacerEl.style.height = Math.max(STEP2_MIN_SPACER_PX, neededSpacerPx) + 'px';
+            }
+
             const newX = Number((xPx / metrics.sheetWidthPx).toFixed(6));
-            const newYOffset = Number(((yPx - metrics.contentBottomPx) / metrics.pxPerMm).toFixed(2));
+            const rawYOffset = (yPx - metrics.contentBottomPx) / metrics.pxPerMm;
+            const newYOffset = Number(Math.max(MIN_Y_OFFSET_MM, Math.min(rawYOffset, MAX_Y_OFFSET_MM)).toFixed(2));
 
             if (signatureSlots[slotIndex]) {
               signatureSlots[slotIndex].x = newX;
@@ -1462,8 +1509,15 @@ function setupTemplateBuilder(config) {
     });
   }
 
+  if (slotPickerPanel) {
+    slotPickerPanel.addEventListener('click', function (event) {
+      event.stopPropagation();
+    });
+  }
+
   function openSignerPickerForSlot(index) {
     if (slotPickerTrigger && slotPickerPanel && index >= 0 && index < signatureSlots.length) {
+      closeSharedSignerPicker();
       activePickerSlotIndex = index;
 
       if (slotPickerTarget) {
@@ -1633,6 +1687,7 @@ function setupTemplateBuilder(config) {
 
           if (isFixed && signerBox) {
             signerBox.classList.toggle('hidden', !hasSelectedSigner);
+            signerBox.classList.toggle('flex', hasSelectedSigner);
 
             if (hasSelectedSigner) {
               if (signerName) {
@@ -1652,13 +1707,15 @@ function setupTemplateBuilder(config) {
           if (pickBtn) {
             pickBtn.classList.toggle('hidden', hasSelectedSigner);
             pickBtn.classList.toggle('inline-flex', !hasSelectedSigner);
-            pickBtn.addEventListener('click', function () {
+            pickBtn.addEventListener('click', function (event) {
+              event.stopPropagation();
               openSignerPickerForSlot(index);
             });
           }
 
           if (changeSignerBtn) {
-            changeSignerBtn.addEventListener('click', function () {
+            changeSignerBtn.addEventListener('click', function (event) {
+              event.stopPropagation();
               openSignerPickerForSlot(index);
             });
           }
@@ -1873,11 +1930,12 @@ function setupTemplateBuilder(config) {
       editableEl.innerHTML = DEFAULT_INITIAL_BODY;
     }
 
+    measureAndCleanAnchors(false);
+
     if (editableEl.innerHTML.trim() !== '') {
       ensureTrailingParagraph();
     }
 
-    measureAndCleanAnchors(false);
     renderSignatureSlotCards();
     syncHiddenInput();
     updateToolbarActiveStates();
@@ -2043,8 +2101,8 @@ function setupTemplateBuilder(config) {
         }
 
         editableEl.innerHTML = presetHtml;
-        ensureTrailingParagraph();
         measureAndCleanAnchors(true);
+        ensureTrailingParagraph();
         renderSignatureSlotCards();
         syncHiddenInput();
         updateToolbarActiveStates();
