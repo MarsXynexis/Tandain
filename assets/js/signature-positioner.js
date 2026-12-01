@@ -18,6 +18,7 @@ function setupSignaturePositioner(config) {
   const zoomValue = document.getElementById('pdf-zoom-value');
   const zoomInButton = document.getElementById('pdf-zoom-in');
   const zoomOutButton = document.getElementById('pdf-zoom-out');
+  const zoomResetButton = document.getElementById('pdf-zoom-reset');
   const boxes = {};
   const pageInfos = [];
 
@@ -209,7 +210,8 @@ function setupSignaturePositioner(config) {
     const clampedTop = Math.max(0, Math.min(topPx, wrap.clientHeight - boxH));
 
     const box = document.createElement('div');
-    box.className = 'absolute border-2 border-blue-600 bg-blue-100/70 text-xs font-semibold text-blue-900 flex items-center justify-center text-center px-1 cursor-move select-none z-10';
+    box.className = 'absolute border-2 border-blue-600 bg-blue-100/70 text-xs font-semibold text-blue-900 flex items-center justify-center text-center px-1 cursor-move select-none touch-none z-10';
+    box.style.touchAction = 'none';
     box.style.width = boxW + 'px';
     box.style.height = boxH + 'px';
     box.style.left = clampedLeft + 'px';
@@ -229,6 +231,10 @@ function setupSignaturePositioner(config) {
       zoomValue.textContent = zoomPercent + '%';
       zoomOutButton.disabled = zoomPercent <= ZOOM_MIN;
       zoomInButton.disabled = zoomPercent >= ZOOM_MAX;
+
+      if (zoomResetButton) {
+        zoomResetButton.disabled = zoomPercent === 100;
+      }
     }
   }
 
@@ -366,6 +372,11 @@ function setupSignaturePositioner(config) {
     zoomRange.addEventListener('input', (event) => setPdfZoom(event.target.value));
     zoomOutButton.addEventListener('click', () => setPdfZoom(zoomPercent - ZOOM_STEP));
     zoomInButton.addEventListener('click', () => setPdfZoom(zoomPercent + ZOOM_STEP));
+
+    if (zoomResetButton) {
+      zoomResetButton.addEventListener('click', () => setPdfZoom(100));
+    }
+
     updateZoomControls();
   }
 
@@ -403,22 +414,6 @@ function setupSignaturePositioner(config) {
 
         await renderPageCanvas(info, renderToken);
       }
-
-      const initialPositions = Array.isArray(config.initialPositions) ? config.initialPositions : [];
-
-      initialPositions.forEach((pos) => {
-        const signerId = pos && pos.signer_id ? String(pos.signer_id) : '';
-        const btn = signerId ? document.querySelector('.add-box[data-signer="' + signerId + '"]') : null;
-        const pageNum = pos && pos.page ? parseInt(pos.page, 10) : 1;
-        const wrap = container.querySelector('.pdf-page[data-page="' + pageNum + '"]');
-
-        if (signerId && btn && wrap && !boxes[signerId] && wrap.dataset.tooSmall !== '1') {
-          const leftPx = Number(pos.x || 0) * wrap.clientWidth;
-          const topPx = Number(pos.y || 0) * wrap.clientHeight;
-
-          mountBoxOnPage(signerId, btn.dataset.label, wrap, leftPx, topPx);
-        }
-      });
     })
     .catch(() => {
       loading.textContent = 'Gagal memuat dokumen. Pastikan berkas PDF valid.';

@@ -20,10 +20,12 @@ foreach ($data['signers'] as $signer) {
 $hasActiveCertificate = $currentSigner !== null && (int) ($currentSigner['has_active_cert'] ?? 0) === 1;
 $hasActiveSignature = $currentSigner !== null && !empty($currentSigner['has_active_signature']);
 $currentStampType = (string) ($currentSigner['stamp_type'] ?? $document['signer_stamp_type'] ?? 'DUAL_DISPLAY');
+$mustIncludeQr = !empty($data['must_include_qr']);
+$isInvalidSignatureOnly = $mustIncludeQr && $currentStampType === 'SIGNATURE_ONLY';
 $requiresSignatureImage = $currentStampType !== 'QR_ONLY';
 $expiryTimestamp = !empty($document['expires_at']) ? strtotime((string) $document['expires_at']) : false;
 $isDocumentExpired = $expiryTimestamp !== false && date('Y-m-d', $expiryTimestamp) < date('Y-m-d');
-$canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requiresSignatureImage || $hasActiveSignature);
+$canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $hasActiveCertificate && (!$requiresSignatureImage || $hasActiveSignature);
 ?>
 
 <main class="flex-1 min-w-0 w-full p-6 lg:p-8 flex flex-col gap-6">
@@ -332,8 +334,9 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                             type="submit"
                                             name="stamp_type"
                                             value="SIGNATURE_ONLY"
+                                            <?= $mustIncludeQr ? 'disabled title="Dokumen wajib memuat minimal satu QR verifikasi"' : ''; ?>
                                             aria-pressed="<?= $signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'true' : 'false'; ?>"
-                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'; ?>">
+                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $mustIncludeQr ? 'cursor-not-allowed border-outline-variant bg-surface-container text-on-surface-variant opacity-50' : ($signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'); ?>">
                                             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">draw</span>
                                             <span>TTD Polos</span>
                                         </button>
@@ -355,6 +358,9 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code</span>
                                             <span>QR Saja</span>
                                         </button>
+                                        <?php if ($mustIncludeQr): ?>
+                                            <p class="w-full text-[11px] text-on-surface-variant">Minimal satu stempel pada dokumen wajib menyertakan QR verifikasi.</p>
+                                        <?php endif; ?>
                                         <?php if (!$hasActiveCertificate || ($requiresSignatureImage && !$hasActiveSignature)): ?>
                                             <div class="flex justify-between w-full mt-2 flex-wrap gap-2 text-[11px] font-semibold">
                                                 <?php if (!$hasActiveCertificate): ?>
@@ -399,6 +405,8 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                         <?php
                                         if ($isDocumentExpired) {
                                             $disabledTitle = 'Dokumen telah melewati batas kedaluwarsa';
+                                        } elseif ($isInvalidSignatureOnly) {
+                                            $disabledTitle = 'Pilih mode TTD + QR atau QR Saja agar dokumen memiliki QR verifikasi';
                                         } elseif (!$requiresSignatureImage) {
                                             $disabledTitle = 'Aktifkan sertifikat sebelum menyetujui';
                                         } else {
