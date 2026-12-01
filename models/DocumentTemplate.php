@@ -223,4 +223,81 @@ class DocumentTemplate
 
         return $this->db->single();
     }
+
+    public function attachSignatureSlotDetails(array $templates, $userModel)
+    {
+        $allFixedIds = [];
+
+        foreach ($templates as $tpl) {
+            $decoded = is_string($tpl['signature_slots'] ?? null)
+                ? json_decode($tpl['signature_slots'], true)
+                : ($tpl['signature_slots'] ?? []);
+
+            if (is_array($decoded)) {
+                foreach ($decoded as $slot) {
+                    if (($slot['mode'] ?? '') === 'FIXED' && !empty($slot['signer_id']) && isValidUuid($slot['signer_id'])) {
+                        $allFixedIds[] = $slot['signer_id'];
+                    }
+                }
+            }
+        }
+
+        $profiles = !empty($allFixedIds) ? $userModel->getSignerProfilesByIds($allFixedIds) : [];
+        $enrichedTemplates = [];
+
+        foreach ($templates as $tpl) {
+            $decoded = is_string($tpl['signature_slots'] ?? null)
+                ? json_decode($tpl['signature_slots'], true)
+                : ($tpl['signature_slots'] ?? []);
+
+            $slots = is_array($decoded) ? $decoded : [];
+            $enrichedSlots = [];
+            $needsUpdate = count($slots) === 0;
+
+            foreach ($slots as $index => $slot) {
+                $slotNum = (int) ($slot['slot'] ?? ($index + 1));
+                $mode = ($slot['mode'] ?? 'REQUESTER') === 'FIXED' ? 'FIXED' : 'REQUESTER';
+                $signerId = ($mode === 'FIXED' && !empty($slot['signer_id'])) ? (string) $slot['signer_id'] : null;
+                $signerData = null;
+
+                if ($mode === 'FIXED') {
+                    if ($signerId !== null && isset($profiles[$signerId])) {
+                        $profile = $profiles[$signerId];
+                        $isAssignable = !empty($profile['is_assignable']);
+
+                        if (!$isAssignable) {
+                            $needsUpdate = true;
+                        }
+
+                        $signerData = [
+                            'id' => $profile['id'],
+                            'full_name' => $profile['full_name'],
+                            'identity_number' => $profile['identity_number'],
+                            'email' => $profile['email'],
+                            'position' => $profile['position'] ?? '',
+                            'study_program' => $profile['study_program'] ?? '',
+                            'role_display_name' => $profile['role_display_name'] ?? '',
+                            'is_assignable' => $isAssignable,
+                        ];
+                    } else {
+                        $needsUpdate = true;
+                    }
+                }
+
+                $enrichedSlots[] = [
+                    'slot' => $slotNum,
+                    'label' => trim((string) ($slot['label'] ?? '')),
+                    'mode' => $mode,
+                    'signer_id' => $signerId,
+                    'signer' => $signerData,
+                ];
+            }
+
+            $tpl['signature_slots_enriched'] = $enrichedSlots;
+            $tpl['needs_update'] = $needsUpdate;
+            $enrichedTemplates[] = $tpl;
+        }
+
+        return $enrichedTemplates;
+    }
 }
