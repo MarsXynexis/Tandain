@@ -339,9 +339,13 @@ class DocumentController extends Controller
                         }
                     } elseif ($mode === 'REQUESTER') {
                         $picked = trim((string) ($requesterMap[(string) $slotNum] ?? ''));
+                        $allowSelf = ($slot['allow_self'] ?? false) === true;
+                        $currentUserId = (string) ($_SESSION['user']['id'] ?? '');
 
                         if (!isValidUuid($picked)) {
                             $error = 'Pilih penandatangan untuk ' . $slotLabel . '.';
+                        } elseif (!$allowSelf && $currentUserId !== '' && strcasecmp($picked, $currentUserId) === 0) {
+                            $error = 'Anda tidak dapat mengisi slot ' . $slotLabel . ' dengan akun sendiri.';
                         } else {
                             $requesterIds[] = $picked;
                             $resolvedIds[] = $picked;

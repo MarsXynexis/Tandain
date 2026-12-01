@@ -127,7 +127,8 @@ function setupTemplateBuilder(config) {
         slot: index + 1,
         label: String(slot.label || '').trim(),
         mode: mode,
-        signer_id: mode === 'FIXED' && slot.signer_id ? String(slot.signer_id) : null
+        signer_id: mode === 'FIXED' && slot.signer_id ? String(slot.signer_id) : null,
+        allow_self: mode === 'REQUESTER' && Boolean(slot.allow_self)
       };
     });
   }
@@ -1371,6 +1372,8 @@ function setupTemplateBuilder(config) {
           const labelInput = card.querySelector('[data-slot-input="label"]');
           const modeSelect = card.querySelector('[data-slot-input="mode"]');
           const fixedWrap = card.querySelector('[data-slot-fixed-wrap]');
+          const requesterWrap = card.querySelector('[data-slot-requester-wrap]');
+          const allowSelfInput = card.querySelector('[data-slot-input="allow_self"]');
           const signerBox = card.querySelector('[data-slot-signer-box]');
           const signerName = card.querySelector('[data-slot-signer-name]');
           const signerMeta = card.querySelector('[data-slot-signer-meta]');
@@ -1427,6 +1430,8 @@ function setupTemplateBuilder(config) {
               if (signatureSlots[index].mode !== 'FIXED') {
                 signatureSlots[index].signer_id = null;
                 signatureSlots[index].signer = null;
+              } else {
+                signatureSlots[index].allow_self = false;
               }
 
               closeSharedSignerPicker();
@@ -1440,6 +1445,19 @@ function setupTemplateBuilder(config) {
 
           if (fixedWrap) {
             fixedWrap.classList.toggle('hidden', !isFixed);
+          }
+
+          if (requesterWrap) {
+            requesterWrap.classList.toggle('hidden', isFixed);
+            requesterWrap.classList.toggle('flex', !isFixed);
+          }
+
+          if (allowSelfInput) {
+            allowSelfInput.checked = !isFixed && Boolean(slot.allow_self);
+            allowSelfInput.addEventListener('change', function () {
+              signatureSlots[index].allow_self = signatureSlots[index].mode === 'REQUESTER' && allowSelfInput.checked;
+              syncHiddenInput();
+            });
           }
 
           if (isFixed && signerBox) {
@@ -1534,6 +1552,7 @@ function setupTemplateBuilder(config) {
       label: String(slotData.label || '').trim(),
       mode: mode,
       signer_id: mode === 'FIXED' && slotData.signer_id ? String(slotData.signer_id) : null,
+      allow_self: mode === 'REQUESTER' && Boolean(slotData.allow_self),
       signer: mode === 'FIXED' && slotData.signer ? slotData.signer : null
     });
 
@@ -1680,11 +1699,14 @@ function setupTemplateBuilder(config) {
 
   if (INITIAL_SIGNATURE_SLOTS.length > 0) {
     INITIAL_SIGNATURE_SLOTS.forEach(function (slotItem) {
+      const mode = slotItem.mode === 'FIXED' ? 'FIXED' : 'REQUESTER';
+
       signatureSlots.push({
         label: String(slotItem.label || '').trim(),
-        mode: slotItem.mode === 'FIXED' ? 'FIXED' : 'REQUESTER',
-        signer_id: slotItem.mode === 'FIXED' && slotItem.signer_id ? String(slotItem.signer_id) : null,
-        signer: slotItem.mode === 'FIXED' && slotItem.signer ? slotItem.signer : null
+        mode: mode,
+        signer_id: mode === 'FIXED' && slotItem.signer_id ? String(slotItem.signer_id) : null,
+        allow_self: mode === 'REQUESTER' && Boolean(slotItem.allow_self),
+        signer: mode === 'FIXED' && slotItem.signer ? slotItem.signer : null
       });
     });
   } else if (LOAD_DEFAULT_BODY) {
@@ -1692,6 +1714,7 @@ function setupTemplateBuilder(config) {
       label: 'Ketua Jurusan Teknik Informatika dan Komputer',
       mode: 'REQUESTER',
       signer_id: null,
+      allow_self: false,
       signer: null
     });
   }
@@ -1937,6 +1960,7 @@ function setupTemplateBuilder(config) {
               label: item.label,
               mode: item.mode,
               signer_id: item.signer_id,
+              allow_self: Boolean(item.allow_self),
               signer: item.signer
             };
           });

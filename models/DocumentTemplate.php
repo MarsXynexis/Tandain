@@ -289,6 +289,7 @@ class DocumentTemplate
                     'label' => trim((string) ($slot['label'] ?? '')),
                     'mode' => $mode,
                     'signer_id' => $signerId,
+                    'allow_self' => $mode === 'REQUESTER' && (($slot['allow_self'] ?? false) === true),
                     'signer' => $signerData,
                 ];
             }

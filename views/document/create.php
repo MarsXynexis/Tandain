@@ -692,7 +692,7 @@ $requesterEmail = $user['email'] ?? '-';
       return taken;
     }
 
-    function attachRequesterSlotSearch(slotNum, inputEl, dropdownEl, messageEl, resultsEl, selectedTemplate) {
+    function attachRequesterSlotSearch(slotNum, inputEl, dropdownEl, messageEl, resultsEl, selectedTemplate, allowSelf, slotLabel, slotErrorEl) {
       let timerId = null;
       let abortController = null;
 
@@ -734,19 +734,30 @@ $requesterEmail = $user['email'] ?? '-';
         }
 
         btn.addEventListener('click', () => {
-          selectedRequesterSigners[slotNum] = {
-            id: String(person.id),
-            full_name: person.full_name || '',
-            identity_number: person.identity_number || '',
-            email: person.email || '',
-            position: person.position || '',
-            study_program: person.study_program || '',
-            role_display_name: person.role_display_name || ''
-          };
+          const isSelf = ME.id && String(person.id).toLowerCase() === String(ME.id).toLowerCase();
 
-          clearError();
-          renderTemplateSigners();
-          renderTemplatePreview();
+          if (!allowSelf && isSelf) {
+            dropdownEl.hidden = true;
+
+            if (slotErrorEl) {
+              slotErrorEl.textContent = 'Anda tidak dapat mengisi slot ' + slotLabel + ' dengan akun sendiri.';
+              slotErrorEl.classList.remove('hidden');
+            }
+          } else {
+            selectedRequesterSigners[slotNum] = {
+              id: String(person.id),
+              full_name: person.full_name || '',
+              identity_number: person.identity_number || '',
+              email: person.email || '',
+              position: person.position || '',
+              study_program: person.study_program || '',
+              role_display_name: person.role_display_name || ''
+            };
+
+            clearError();
+            renderTemplateSigners();
+            renderTemplatePreview();
+          }
         });
 
         li.appendChild(btn);
@@ -775,8 +786,14 @@ $requesterEmail = $user['email'] ?? '-';
 
           if (!abortController.signal.aborted) {
             const taken = getTakenTemplateSignerIds(selectedTemplate, slotNum);
+            const selfId = ME.id ? String(ME.id).toLowerCase() : '';
             const filtered = Array.isArray(people)
-              ? people.filter((p) => !taken.includes(String(p.id)))
+              ? people.filter((p) => {
+                  const candidateId = String(p.id);
+                  const blockedSelf = !allowSelf && selfId !== '' && candidateId.toLowerCase() === selfId;
+
+                  return !taken.includes(candidateId) && !blockedSelf;
+                })
               : [];
 
             resultsEl.replaceChildren(...filtered.map(renderResultItem));
@@ -904,11 +921,17 @@ $requesterEmail = $user['email'] ?? '-';
                 card.appendChild(warnBox);
               }
             } else {
+              const allowSelf = Boolean(slot.allow_self);
               const picked = selectedRequesterSigners[slotNum] || null;
+              const isPickedSelf = picked && ME.id && String(picked.id).toLowerCase() === String(ME.id).toLowerCase();
+
+              const slotErrorEl = document.createElement('p');
+              slotErrorEl.id = 'tpl-slot-error-' + slotNum;
+              slotErrorEl.className = 'hidden text-xs font-semibold text-[#b91c1c]';
 
               if (picked) {
                 const pickedBox = document.createElement('div');
-                pickedBox.className = 'flex items-center justify-between gap-2 rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2';
+                pickedBox.className = 'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ' + (!allowSelf && isPickedSelf ? 'border-[#fecaca] bg-[#fef2f2]' : 'border-[#bbf7d0] bg-[#f0fdf4]');
 
                 const info = document.createElement('div');
                 info.className = 'min-w-0';
@@ -935,6 +958,11 @@ $requesterEmail = $user['email'] ?? '-';
 
                 pickedBox.append(info, changeBtn);
                 card.appendChild(pickedBox);
+
+                if (!allowSelf && isPickedSelf) {
+                  slotErrorEl.textContent = 'Anda tidak dapat mengisi slot ' + label + ' dengan akun sendiri.';
+                  slotErrorEl.classList.remove('hidden');
+                }
               } else {
                 const searchWrap = document.createElement('div');
                 searchWrap.className = 'relative';
@@ -966,8 +994,43 @@ $requesterEmail = $user['email'] ?? '-';
                 searchWrap.append(searchInput, iconSpan, dropdown);
                 card.appendChild(searchWrap);
 
-                attachRequesterSlotSearch(slotNum, searchInput, dropdown, msgEl, resultsList, selected);
+                if (allowSelf && ME.id) {
+                  const selfAlreadyTaken = getTakenTemplateSignerIds(selected, slotNum).includes(String(ME.id));
+
+                  if (!selfAlreadyTaken) {
+                    const selfBtn = document.createElement('button');
+                    selfBtn.type = 'button';
+                    selfBtn.className = 'btn-sm inline-flex items-center gap-1 border border-outline-variant bg-white hover:bg-surface-container text-primary font-semibold transition-colors';
+                    selfBtn.textContent = 'Saya sendiri';
+                    selfBtn.addEventListener('click', () => {
+                      if (!ME.canSign) {
+                        slotErrorEl.textContent = 'Akun Anda harus aktif dan memiliki sertifikat TTE aktif untuk mengisi slot ini.';
+                        slotErrorEl.classList.remove('hidden');
+                      } else {
+                        selectedRequesterSigners[slotNum] = {
+                          id: String(ME.id),
+                          full_name: ME.name || '',
+                          identity_number: ME.identity || '',
+                          email: ME.email || '',
+                          position: ME.position || '',
+                          study_program: ME.study_program || '',
+                          role_display_name: ME.role_display_name || ''
+                        };
+
+                        clearError();
+                        renderTemplateSigners();
+                        renderTemplatePreview();
+                      }
+                    });
+
+                    card.appendChild(selfBtn);
+                  }
+                }
+
+                attachRequesterSlotSearch(slotNum, searchInput, dropdown, msgEl, resultsList, selected, allowSelf, label, slotErrorEl);
               }
+
+              card.appendChild(slotErrorEl);
             }
 
             templateSignersContainer.appendChild(card);
@@ -1266,10 +1329,16 @@ $requesterEmail = $user['email'] ?? '-';
 
               if (slot.mode === 'REQUESTER') {
                 const picked = selectedRequesterSigners[slotNum];
+                const allowSelf = Boolean(slot.allow_self);
 
                 if (!picked || !picked.id) {
                   validationError = 'Pilih penandatangan untuk ' + slotLabel + '.';
                   firstInvalidInput = document.getElementById('tpl-requester-signer-' + slotNum);
+                  break;
+                }
+
+                if (!allowSelf && ME.id && String(picked.id).toLowerCase() === String(ME.id).toLowerCase()) {
+                  validationError = 'Anda tidak dapat mengisi slot ' + slotLabel + ' dengan akun sendiri.';
                   break;
                 }
 

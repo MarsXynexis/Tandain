@@ -92,6 +92,11 @@
           <span data-slot-pick-label>Pilih Penandatangan</span>
         </button>
       </div>
+
+      <label data-slot-requester-wrap class="hidden items-start gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer select-none">
+        <input type="checkbox" data-slot-input="allow_self" class="mt-0.5 h-4 w-4 rounded border-outline-variant text-brand focus:ring-brand cursor-pointer">
+        <span class="font-body-sm text-xs text-primary leading-snug">Pemohon boleh mengisi slot ini dengan dirinya sendiri</span>
+      </label>
     </div>
 
     <div class="flex flex-col gap-2 pt-2 border-t border-surface-container">

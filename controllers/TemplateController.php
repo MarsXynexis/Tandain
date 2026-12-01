@@ -371,6 +371,7 @@ class TemplateController extends Controller
                 'label' => trim((string) ($slot['label'] ?? '')),
                 'mode' => $mode,
                 'signer_id' => $signerId,
+                'allow_self' => $mode === 'REQUESTER' && (($slot['allow_self'] ?? false) === true),
                 'signer' => $signerData,
             ];
         }
@@ -397,6 +398,7 @@ class TemplateController extends Controller
                 $mode = is_array($item) ? strtoupper(trim((string) ($item['mode'] ?? ''))) : '';
                 $rawSignerId = is_array($item) ? trim((string) ($item['signer_id'] ?? '')) : '';
                 $signerId = ($mode === 'FIXED' && $rawSignerId !== '') ? $rawSignerId : null;
+                $allowSelf = $mode === 'REQUESTER' && is_array($item) && !empty($item['allow_self']);
 
                 if ($error === '') {
                     if ($slotNumber !== $expectedNumber) {
@@ -423,6 +425,7 @@ class TemplateController extends Controller
                     'label' => $label,
                     'mode' => in_array($mode, ['FIXED', 'REQUESTER'], true) ? $mode : 'REQUESTER',
                     'signer_id' => $signerId,
+                    'allow_self' => $allowSelf,
                 ];
 
                 $expectedNumber++;
