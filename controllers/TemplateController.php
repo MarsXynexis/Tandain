@@ -268,11 +268,13 @@ class TemplateController extends Controller
         $title = trim((string) ($_POST['title'] ?? ''));
         $templateCode = strtoupper(trim((string) ($_POST['template_code'] ?? '')));
         $description = trim((string) ($_POST['description'] ?? ''));
-        $htmlContent = trim((string) ($_POST['html_content'] ?? ''));
+        $rawHtmlContent = (string) ($_POST['html_content'] ?? '');
+        $cleanedHtmlContent = preg_replace('/\{\{\s*kolom_ttd_[1-9][0-9]*\s*\}\}/i', '', $rawHtmlContent);
+        $htmlContent = trim((string) ($cleanedHtmlContent ?? $rawHtmlContent));
         $isActive = !empty($_POST['is_active']) && $_POST['is_active'] !== '0';
 
         $schemaResult = $this->parseSchemaFieldsFromPost();
-        $slotsResult = $this->parseSignatureSlotsFromPost($htmlContent);
+        $slotsResult = $this->parseSignatureSlotsFromPost();
         $hasUnsafeHtml = $this->hasUnsafeHtml($htmlContent);
         $error = '';
 
@@ -366,12 +368,20 @@ class TemplateController extends Controller
                 ];
             }
 
+            $hasPosition = isset($slot['x'], $slot['y_offset'])
+                && is_numeric($slot['x'])
+                && is_numeric($slot['y_offset']);
+            $slotX = $hasPosition ? round((float) $slot['x'], 6) : null;
+            $slotYOffset = $hasPosition ? round((float) $slot['y_offset'], 2) : null;
+
             $enriched[] = [
                 'slot' => $slotNumber,
                 'label' => trim((string) ($slot['label'] ?? '')),
                 'mode' => $mode,
                 'signer_id' => $signerId,
                 'allow_self' => $mode === 'REQUESTER' && (($slot['allow_self'] ?? false) === true),
+                'x' => $slotX,
+                'y_offset' => $slotYOffset,
                 'signer' => $signerData,
             ];
         }
@@ -379,13 +389,18 @@ class TemplateController extends Controller
         return $enriched;
     }
 
-    private function parseSignatureSlotsFromPost($htmlContent)
+    private function parseSignatureSlotsFromPost()
     {
         $rawJson = (string) ($_POST['signature_slots_json'] ?? '[]');
         $decoded = json_decode($rawJson, true);
         $slots = [];
         $fixedSignerIds = [];
+        $slotBoxes = [];
         $error = '';
+        $slotDimensions = PDFStamper::getReferenceSlotDimensionsMm();
+        $pageWidthMm = 210.0;
+        $slotWidthMm = (float) $slotDimensions['width'];
+        $slotHeightMm = (float) $slotDimensions['height'];
 
         if (!is_array($decoded) || count($decoded) === 0) {
             $error = 'Template wajib memiliki minimal satu slot tanda tangan.';
@@ -399,6 +414,12 @@ class TemplateController extends Controller
                 $rawSignerId = is_array($item) ? trim((string) ($item['signer_id'] ?? '')) : '';
                 $signerId = ($mode === 'FIXED' && $rawSignerId !== '') ? $rawSignerId : null;
                 $allowSelf = $mode === 'REQUESTER' && is_array($item) && !empty($item['allow_self']);
+                $rawX = is_array($item) ? ($item['x'] ?? null) : null;
+                $rawYOffset = is_array($item) ? ($item['y_offset'] ?? null) : null;
+                $hasNumericX = is_numeric($rawX) && is_finite((float) $rawX);
+                $hasNumericY = is_numeric($rawYOffset) && is_finite((float) $rawYOffset);
+                $slotX = $hasNumericX ? round((float) $rawX, 6) : null;
+                $slotYOffset = $hasNumericY ? round((float) $rawYOffset, 2) : null;
 
                 if ($error === '') {
                     if ($slotNumber !== $expectedNumber) {
@@ -413,11 +434,30 @@ class TemplateController extends Controller
                         $error = 'Penandatangan tetap pada Slot TTD ' . $expectedNumber . ' wajib dipilih.';
                     } elseif ($mode === 'FIXED' && in_array($signerId, $fixedSignerIds, true)) {
                         $error = 'Penandatangan yang sama tidak boleh ditempatkan pada lebih dari satu slot.';
+                    } elseif (!$hasNumericX || !$hasNumericY) {
+                        $error = 'Kotak TTD ' . $expectedNumber . ' belum ditempatkan pada lembar surat.';
+                    } elseif ($slotX < 0.0 || $slotX > 1.0) {
+                        $error = 'Posisi horizontal Kotak TTD ' . $expectedNumber . ' berada di luar batas halaman.';
+                    } elseif ($slotYOffset < -3000.0 || $slotYOffset > 500.0) {
+                        $error = 'Posisi vertikal Kotak TTD ' . $expectedNumber . ' berada di luar batas halaman.';
                     }
                 }
 
                 if ($mode === 'FIXED' && $signerId !== null) {
                     $fixedSignerIds[] = $signerId;
+                }
+
+                if ($hasNumericX && $hasNumericY) {
+                    $boxLeft = max(0.0, min($slotX * $pageWidthMm, $pageWidthMm - $slotWidthMm));
+                    $boxTop = $slotYOffset;
+
+                    $slotBoxes[] = [
+                        'slot' => $expectedNumber,
+                        'left' => $boxLeft,
+                        'top' => $boxTop,
+                        'right' => $boxLeft + $slotWidthMm,
+                        'bottom' => $boxTop + $slotHeightMm,
+                    ];
                 }
 
                 $slots[] = [
@@ -426,6 +466,8 @@ class TemplateController extends Controller
                     'mode' => in_array($mode, ['FIXED', 'REQUESTER'], true) ? $mode : 'REQUESTER',
                     'signer_id' => $signerId,
                     'allow_self' => $allowSelf,
+                    'x' => $slotX,
+                    'y_offset' => $slotYOffset,
                 ];
 
                 $expectedNumber++;
@@ -441,31 +483,15 @@ class TemplateController extends Controller
             }
 
             if ($error === '') {
-                preg_match_all('/\{\{\s*kolom_ttd_([1-9][0-9]*)\s*\}\}/i', (string) $htmlContent, $matches);
-                $foundCounts = [];
+                $boxCount = count($slotBoxes);
 
-                foreach ($matches[1] ?? [] as $matchedNum) {
-                    $num = (int) $matchedNum;
-                    $foundCounts[$num] = ($foundCounts[$num] ?? 0) + 1;
-                }
+                for ($i = 0; $i < $boxCount && $error === ''; $i++) {
+                    for ($j = $i + 1; $j < $boxCount && $error === ''; $j++) {
+                        $overlapWidth = min($slotBoxes[$i]['right'], $slotBoxes[$j]['right']) - max($slotBoxes[$i]['left'], $slotBoxes[$j]['left']);
+                        $overlapHeight = min($slotBoxes[$i]['bottom'], $slotBoxes[$j]['bottom']) - max($slotBoxes[$i]['top'], $slotBoxes[$j]['top']);
 
-                $slotCount = count($slots);
-
-                foreach ($foundCounts as $num => $count) {
-                    if ($error === '') {
-                        if ($num < 1 || $num > $slotCount) {
-                            $error = 'Terdapat kotak TTD ' . $num . ' di naskah yang tidak memiliki slot penandatangan.';
-                        } elseif ($count > 1) {
-                            $error = 'Kotak TTD ' . $num . ' tidak boleh muncul lebih dari satu kali di naskah.';
-                        }
-                    }
-                }
-
-                if ($error === '') {
-                    for ($n = 1; $n <= $slotCount; $n++) {
-                        if (empty($foundCounts[$n])) {
-                            $error = 'Kotak TTD ' . $n . ' belum ditempatkan ke dalam naskah surat.';
-                            break;
+                        if ($overlapWidth > 1.0 && $overlapHeight > 1.0) {
+                            $error = 'Kotak TTD ' . $slotBoxes[$i]['slot'] . ' dan TTD ' . $slotBoxes[$j]['slot'] . ' saling bertumpuk. Geser salah satunya.';
                         }
                     }
                 }

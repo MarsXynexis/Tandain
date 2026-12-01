@@ -284,12 +284,20 @@ class DocumentTemplate
                     }
                 }
 
+                $hasPosition = isset($slot['x'], $slot['y_offset'])
+                    && is_numeric($slot['x'])
+                    && is_numeric($slot['y_offset']);
+                $slotX = $hasPosition ? round((float) $slot['x'], 6) : null;
+                $slotYOffset = $hasPosition ? round((float) $slot['y_offset'], 2) : null;
+
                 $enrichedSlots[] = [
                     'slot' => $slotNum,
                     'label' => trim((string) ($slot['label'] ?? '')),
                     'mode' => $mode,
                     'signer_id' => $signerId,
                     'allow_self' => $mode === 'REQUESTER' && (($slot['allow_self'] ?? false) === true),
+                    'x' => $slotX,
+                    'y_offset' => $slotYOffset,
                     'signer' => $signerData,
                 ];
             }
