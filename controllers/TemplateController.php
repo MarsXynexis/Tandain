@@ -39,11 +39,15 @@ class TemplateController extends Controller
             $old['html_content'] = '';
         }
 
+        $rawSlots = is_array($old['signature_slots'] ?? null) ? $old['signature_slots'] : [];
+        $signatureSlots = $this->enrichSignatureSlots($rawSlots);
+
         $data['title'] = 'Buat Template Surat - Tandain';
         $data['active_menu'] = 'templates';
         $data['user'] = $_SESSION['user'];
         $data['old'] = $old;
         $data['schemaFields'] = is_array($old['schema_fields'] ?? null) ? $old['schema_fields'] : [];
+        $data['signatureSlots'] = $signatureSlots;
         $data['csrf_token'] = $this->getCsrfToken();
 
         $this->view('template/create', $data);
@@ -112,6 +116,8 @@ class TemplateController extends Controller
 
             $decodedSchema = json_decode($template['placeholders_schema'] ?? '[]', true);
             $schemaFields = is_array($decodedSchema) ? $decodedSchema : [];
+            $decodedSlots = json_decode($template['signature_slots'] ?? '[]', true);
+            $rawSlots = is_array($decodedSlots) ? $decodedSlots : [];
 
             if (is_array($old) && ($old['id'] ?? '') === $template['id']) {
                 $template['title'] = $old['title'];
@@ -125,6 +131,7 @@ class TemplateController extends Controller
 
                 $template['is_active'] = $old['is_active'];
                 $schemaFields = $old['schema_fields'];
+                $rawSlots = is_array($old['signature_slots'] ?? null) ? $old['signature_slots'] : [];
             }
 
             $data['title'] = 'Ubah Template Surat - Tandain';
@@ -132,6 +139,7 @@ class TemplateController extends Controller
             $data['user'] = $_SESSION['user'];
             $data['template'] = $template;
             $data['schemaFields'] = $schemaFields;
+            $data['signatureSlots'] = $this->enrichSignatureSlots($rawSlots);
             $data['csrf_token'] = $this->getCsrfToken();
 
             $this->view('template/edit', $data);
@@ -264,6 +272,7 @@ class TemplateController extends Controller
         $isActive = !empty($_POST['is_active']) && $_POST['is_active'] !== '0';
 
         $schemaResult = $this->parseSchemaFieldsFromPost();
+        $slotsResult = $this->parseSignatureSlotsFromPost($htmlContent);
         $hasUnsafeHtml = $this->hasUnsafeHtml($htmlContent);
         $error = '';
 
@@ -285,9 +294,12 @@ class TemplateController extends Controller
             $error = 'Konten HTML surat mengandung tag atau atribut berbahaya yang tidak diizinkan.';
         } elseif ($schemaResult['error'] !== '') {
             $error = $schemaResult['error'];
+        } elseif ($slotsResult['error'] !== '') {
+            $error = $slotsResult['error'];
         }
 
         $schemaJson = json_encode($schemaResult['fields'], JSON_UNESCAPED_UNICODE);
+        $slotsJson = json_encode($slotsResult['slots'], JSON_UNESCAPED_UNICODE);
         $safeOldHtml = $hasUnsafeHtml ? (string) $fallbackHtml : $htmlContent;
 
         $result = [
@@ -298,6 +310,7 @@ class TemplateController extends Controller
                 'description' => $description,
                 'html_content' => $htmlContent,
                 'placeholders_schema' => $schemaJson !== false ? $schemaJson : '[]',
+                'signature_slots' => $slotsJson !== false ? $slotsJson : '[]',
                 'is_active' => $isActive,
             ],
             'old' => [
@@ -307,10 +320,159 @@ class TemplateController extends Controller
                 'html_content' => $safeOldHtml,
                 'is_active' => $isActive,
                 'schema_fields' => $schemaResult['fields'],
+                'signature_slots' => $slotsResult['slots'],
             ],
         ];
 
         return $result;
+    }
+
+    private function enrichSignatureSlots(array $slots)
+    {
+        $fixedIds = [];
+
+        foreach ($slots as $slot) {
+            if (($slot['mode'] ?? '') === 'FIXED' && !empty($slot['signer_id']) && isValidUuid($slot['signer_id'])) {
+                $fixedIds[] = $slot['signer_id'];
+            }
+        }
+
+        $profiles = [];
+
+        if (!empty($fixedIds)) {
+            $userModel = $this->model('User');
+            $profiles = $userModel->getSignerProfilesByIds($fixedIds);
+        }
+
+        $enriched = [];
+
+        foreach ($slots as $index => $slot) {
+            $slotNumber = (int) ($slot['slot'] ?? ($index + 1));
+            $mode = ($slot['mode'] ?? 'REQUESTER') === 'FIXED' ? 'FIXED' : 'REQUESTER';
+            $signerId = ($mode === 'FIXED' && !empty($slot['signer_id'])) ? (string) $slot['signer_id'] : null;
+            $signerData = null;
+
+            if ($signerId !== null && isset($profiles[$signerId])) {
+                $profile = $profiles[$signerId];
+                $signerData = [
+                    'id' => $profile['id'],
+                    'full_name' => $profile['full_name'],
+                    'email' => $profile['email'],
+                    'identity_number' => $profile['identity_number'],
+                    'position' => $profile['position'] ?? '',
+                    'study_program' => $profile['study_program'] ?? '',
+                    'role_display_name' => $profile['role_display_name'] ?? '',
+                    'is_assignable' => !empty($profile['is_assignable']),
+                ];
+            }
+
+            $enriched[] = [
+                'slot' => $slotNumber,
+                'label' => trim((string) ($slot['label'] ?? '')),
+                'mode' => $mode,
+                'signer_id' => $signerId,
+                'signer' => $signerData,
+            ];
+        }
+
+        return $enriched;
+    }
+
+    private function parseSignatureSlotsFromPost($htmlContent)
+    {
+        $rawJson = (string) ($_POST['signature_slots_json'] ?? '[]');
+        $decoded = json_decode($rawJson, true);
+        $slots = [];
+        $fixedSignerIds = [];
+        $error = '';
+
+        if (!is_array($decoded) || count($decoded) === 0) {
+            $error = 'Template wajib memiliki minimal satu slot tanda tangan.';
+        } else {
+            $expectedNumber = 1;
+
+            foreach ($decoded as $item) {
+                $slotNumber = is_array($item) ? (int) ($item['slot'] ?? 0) : 0;
+                $label = is_array($item) ? trim((string) ($item['label'] ?? '')) : '';
+                $mode = is_array($item) ? strtoupper(trim((string) ($item['mode'] ?? ''))) : '';
+                $rawSignerId = is_array($item) ? trim((string) ($item['signer_id'] ?? '')) : '';
+                $signerId = ($mode === 'FIXED' && $rawSignerId !== '') ? $rawSignerId : null;
+
+                if ($error === '') {
+                    if ($slotNumber !== $expectedNumber) {
+                        $error = 'Nomor slot tanda tangan harus berurutan mulai dari 1 hingga ' . count($decoded) . '.';
+                    } elseif ($label === '') {
+                        $error = 'Label jabatan pada Slot TTD ' . $expectedNumber . ' wajib diisi.';
+                    } elseif (mb_strlen($label) > 100) {
+                        $error = 'Label jabatan pada Slot TTD ' . $expectedNumber . ' maksimal 100 karakter.';
+                    } elseif (!in_array($mode, ['FIXED', 'REQUESTER'], true)) {
+                        $error = 'Tipe penandatangan pada Slot TTD ' . $expectedNumber . ' tidak valid.';
+                    } elseif ($mode === 'FIXED' && ($signerId === null || !isValidUuid($signerId))) {
+                        $error = 'Penandatangan tetap pada Slot TTD ' . $expectedNumber . ' wajib dipilih.';
+                    } elseif ($mode === 'FIXED' && in_array($signerId, $fixedSignerIds, true)) {
+                        $error = 'Penandatangan yang sama tidak boleh ditempatkan pada lebih dari satu slot.';
+                    }
+                }
+
+                if ($mode === 'FIXED' && $signerId !== null) {
+                    $fixedSignerIds[] = $signerId;
+                }
+
+                $slots[] = [
+                    'slot' => $expectedNumber,
+                    'label' => $label,
+                    'mode' => in_array($mode, ['FIXED', 'REQUESTER'], true) ? $mode : 'REQUESTER',
+                    'signer_id' => $signerId,
+                ];
+
+                $expectedNumber++;
+            }
+
+            if ($error === '' && !empty($fixedSignerIds)) {
+                $userModel = $this->model('User');
+                $assignable = $userModel->getAssignableSignersByIds($fixedSignerIds);
+
+                if (count($assignable) !== count($fixedSignerIds)) {
+                    $error = 'Penandatangan tetap harus civitas aktif yang memiliki sertifikat TTE aktif dan bukan Admin TU.';
+                }
+            }
+
+            if ($error === '') {
+                preg_match_all('/\{\{\s*kolom_ttd_([1-9][0-9]*)\s*\}\}/i', (string) $htmlContent, $matches);
+                $foundCounts = [];
+
+                foreach ($matches[1] ?? [] as $matchedNum) {
+                    $num = (int) $matchedNum;
+                    $foundCounts[$num] = ($foundCounts[$num] ?? 0) + 1;
+                }
+
+                $slotCount = count($slots);
+
+                foreach ($foundCounts as $num => $count) {
+                    if ($error === '') {
+                        if ($num < 1 || $num > $slotCount) {
+                            $error = 'Terdapat kotak TTD ' . $num . ' di naskah yang tidak memiliki slot penandatangan.';
+                        } elseif ($count > 1) {
+                            $error = 'Kotak TTD ' . $num . ' tidak boleh muncul lebih dari satu kali di naskah.';
+                        }
+                    }
+                }
+
+                if ($error === '') {
+                    for ($n = 1; $n <= $slotCount; $n++) {
+                        if (empty($foundCounts[$n])) {
+                            $error = 'Kotak TTD ' . $n . ' belum ditempatkan ke dalam naskah surat.';
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return [
+            'error' => $error,
+            'slots' => $slots,
+        ];
     }
 
     private function parseSchemaFieldsFromPost()
@@ -373,7 +535,7 @@ class TemplateController extends Controller
                     $error = 'Nama tag field dinamis ke-' . ($i + 1) . ' wajib diisi dengan karakter huruf atau angka.';
                 } elseif ($label === '') {
                     $error = 'Label tampilan field "' . $normalizedName . '" wajib diisi.';
-                } elseif (in_array($normalizedName, $reservedKeys, true)) {
+                } elseif (in_array($normalizedName, $reservedKeys, true) || preg_match('/\Akolom_ttd_\d+\z/', $normalizedName) === 1) {
                     $error = 'Kunci tag "' . $normalizedName . '" sudah dipakai oleh variabel sistem.';
                 } elseif (in_array($normalizedName, $usedKeys, true)) {
                     $error = 'Nama tag field "' . $normalizedName . '" tidak boleh duplikat.';
