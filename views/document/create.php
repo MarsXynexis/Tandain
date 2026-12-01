@@ -593,6 +593,10 @@ $requesterEmail = $user['email'] ?? '-';
 
     function updatePreviewScale() {
       if (previewViewport && previewStage && previewScaleBox && previewSheet && !tabTemplateContent.classList.contains('hidden')) {
+        if (window.PnjLetterRenderer && typeof window.PnjLetterRenderer.repositionOverlaySlots === 'function') {
+          window.PnjLetterRenderer.repositionOverlaySlots(previewSheet);
+        }
+
         const viewportStyles = window.getComputedStyle(previewViewport);
         const padX = (parseFloat(viewportStyles.paddingLeft) || 0) + (parseFloat(viewportStyles.paddingRight) || 0);
         const padY = (parseFloat(viewportStyles.paddingTop) || 0) + (parseFloat(viewportStyles.paddingBottom) || 0);
@@ -1048,7 +1052,8 @@ $requesterEmail = $user['email'] ?? '-';
 
         window.PnjLetterRenderer.renderIntoSheet(previewSheet, selected.html_content, valuesMap, {
           isPreview: true,
-          slotSigners: slotSigners
+          slotSigners: slotSigners,
+          signatureSlots: selected.signature_slots
         });
         updatePreviewScale();
         window.requestAnimationFrame(updatePreviewScale);
@@ -1383,7 +1388,8 @@ $requesterEmail = $user['email'] ?? '-';
 
             window.PnjLetterRenderer.renderIntoSheet(exportSheet, selected.html_content, exportValues, {
               isPreview: false,
-              slotSigners: slotSigners
+              slotSigners: slotSigners,
+              signatureSlots: selected.signature_slots
             });
 
             const renderResult = await window.PnjLetterRenderer.generatePdfWithSlots(exportSheet);

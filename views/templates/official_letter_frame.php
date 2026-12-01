@@ -31,6 +31,7 @@ if (isset($letterBodyHtml) && is_string($letterBodyHtml)) {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    flex-shrink: 0;
     box-sizing: border-box;
     margin: 0 auto;
     font-family: 'Calibri', 'Arial', 'Helvetica', sans-serif;
@@ -256,83 +257,105 @@ if (isset($letterBodyHtml) && is_string($letterBodyHtml)) {
     font-weight: 600;
   }
 
-  .pnj-letter-body.pnj-editor-drop-active {
-    outline: 2px dashed #004B87;
-    outline-offset: 4px;
-    background: rgba(239, 246, 255, 0.25);
+  .pnj-letter-content {
+    display: flow-root;
+    width: 100%;
   }
 
-  .pnj-letter-body td.pnj-editor-cell-drop,
-  .pnj-letter-body th.pnj-editor-cell-drop {
-    outline: 1.5px dashed #004B87;
-    outline-offset: 2px;
-    background: rgba(239, 246, 255, 0.45);
+  .pnj-signature-flow-spacer {
+    display: block;
+    width: 100%;
+    height: 0;
+    pointer-events: none;
   }
 
-  .pnj-editor-slot-box.is-dragging {
-    opacity: 0.35;
+  .pnj-signature-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
   }
 
-  .pnj-letter-body div:has(> .pnj-editor-slot-box),
-  .pnj-letter-body div:has(> .pnj-ttd-block) {
-    height: auto !important;
-    min-height: 0 !important;
-    display: block !important;
+  .pnj-positioned-slot {
+    position: absolute;
+    text-align: left;
+    pointer-events: none;
+    box-sizing: border-box;
   }
 
-  .pnj-editor-slot-box {
-    position: relative;
-    display: inline-flex;
+  .pnj-positioned-slot.is-interactive {
+    pointer-events: auto;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .pnj-ttd-stamp-area {
+    width: 100%;
+    display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    width: 100%;
-    max-width: 220px;
-    min-height: 75px;
-    padding: 8px 24px 8px 10px;
-    margin: 4px 0;
+    text-align: center;
+    box-sizing: border-box;
+    position: relative;
+  }
+
+  .pnj-ttd-stamp-area.is-preview {
     border: 1.5px dashed #004B87;
-    border-radius: 6px;
-    background: #eff6ff;
+    border-radius: 4px;
+    background: rgba(239, 246, 255, 0.78);
     color: #003865;
     font-family: 'Plus Jakarta Sans', Arial, sans-serif;
-    text-align: center;
-    line-height: 1.25;
-    cursor: grab;
-    user-select: none;
-    vertical-align: middle;
+    padding: 4px 6px;
   }
 
-  .pnj-editor-slot-box:active {
-    cursor: grabbing;
+  .pnj-ttd-stamp-area.is-interactive {
+    border: 2px solid #2563eb;
+    border-radius: 4px;
+    background: rgba(219, 234, 254, 0.75);
+    color: #1e3a8a;
+    font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+    padding: 4px 22px 4px 8px;
   }
 
-  .pnj-editor-slot-title {
-    font-size: 9pt;
+  .pnj-ttd-stamp-area.is-overlapping {
+    border-color: #dc2626;
+    background: rgba(254, 226, 226, 0.78);
+    color: #7f1d1d;
+  }
+
+  .pnj-ttd-stamp-area.is-export {
+    border: 0;
+    background: transparent;
+  }
+
+  .pnj-ttd-stamp-title {
+    font-size: 8.5pt;
     font-weight: 700;
-    color: #003865;
+    line-height: 1.2;
   }
 
-  .pnj-editor-slot-sub {
-    font-size: 7.5pt;
+  .pnj-ttd-stamp-sub {
+    font-size: 7pt;
     font-weight: 500;
-    color: #475569;
+    line-height: 1.2;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    opacity: 0.85;
   }
 
-  .pnj-editor-slot-remove {
+  .pnj-ttd-stamp-remove {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    top: 3px;
+    right: 3px;
     width: 18px;
     height: 18px;
     border: 0;
     border-radius: 9999px;
-    background: rgba(185, 28, 28, 0.12);
+    background: rgba(185, 28, 28, 0.14);
     color: #b91c1c;
     font-size: 12px;
     font-weight: 700;
@@ -344,9 +367,31 @@ if (isset($letterBodyHtml) && is_string($letterBodyHtml)) {
     padding: 0;
   }
 
-  .pnj-editor-slot-remove:hover {
+  .pnj-ttd-stamp-remove:hover {
     background: #b91c1c;
     color: #ffffff;
+  }
+
+  .pnj-ttd-identity {
+    margin-top: 3px;
+    text-align: left;
+    pointer-events: none;
+  }
+
+  .pnj-ttd-signer-id-placeholder {
+    display: block;
+    margin: 1px 0 0 0;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 9.5pt;
+    font-style: italic;
+    color: #64748b;
+    line-height: 1.3;
+  }
+
+  .pnj-letter-body div:has(> .pnj-ttd-block) {
+    height: auto !important;
+    min-height: 0 !important;
+    display: block !important;
   }
 
   .pnj-ttd-block {
