@@ -103,4 +103,80 @@ class Controller
 
         return $isValid;
     }
+
+    protected function getRateLimitRemainingSeconds($bucket, $key, $maxAttempts = 5, $windowSeconds = 900)
+    {
+        $remaining = 0;
+        $attempts = $this->readRateLimitAttempts($bucket, $key, $windowSeconds);
+
+        if (count($attempts) >= $maxAttempts) {
+            $oldestRelevant = (int) $attempts[count($attempts) - $maxAttempts];
+            $expiresAt = $oldestRelevant + $windowSeconds;
+            $remaining = max(0, $expiresAt - time());
+        }
+
+        return $remaining;
+    }
+
+    protected function recordRateLimitFailure($bucket, $key, $windowSeconds = 900)
+    {
+        $attempts = $this->readRateLimitAttempts($bucket, $key, $windowSeconds);
+        $attempts[] = time();
+
+        $filePath = $this->getRateLimitFilePath($bucket, $key);
+
+        if ($filePath !== '') {
+            @file_put_contents($filePath, json_encode(array_values($attempts)), LOCK_EX);
+        }
+
+        return count($attempts);
+    }
+
+    protected function clearRateLimit($bucket, $key)
+    {
+        $filePath = $this->getRateLimitFilePath($bucket, $key);
+
+        if ($filePath !== '' && is_file($filePath)) {
+            @unlink($filePath);
+        }
+    }
+
+    private function readRateLimitAttempts($bucket, $key, $windowSeconds)
+    {
+        $attempts = [];
+        $filePath = $this->getRateLimitFilePath($bucket, $key);
+
+        if ($filePath !== '' && is_file($filePath) && is_readable($filePath)) {
+            $raw = @file_get_contents($filePath);
+            $decoded = is_string($raw) ? json_decode($raw, true) : null;
+
+            if (is_array($decoded)) {
+                $cutoff = time() - $windowSeconds;
+
+                foreach ($decoded as $timestamp) {
+                    if (is_int($timestamp) && $timestamp > $cutoff) {
+                        $attempts[] = $timestamp;
+                    }
+                }
+            }
+        }
+
+        return $attempts;
+    }
+
+    private function getRateLimitFilePath($bucket, $key)
+    {
+        $dir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'tandain_rate_limit';
+        $filePath = '';
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
+
+        if (is_dir($dir)) {
+            $filePath = $dir . DIRECTORY_SEPARATOR . hash('sha256', $bucket . '|' . $key) . '.json';
+        }
+
+        return $filePath;
+    }
 }

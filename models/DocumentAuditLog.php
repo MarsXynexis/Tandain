@@ -10,16 +10,6 @@ class DocumentAuditLog
         $this->db = new Database;
     }
 
-    public function getAllLogsWithDetails($limit = 100)
-    {
-        $sql = "SELECT l.id, l.action, l.notes, l.created_at, d.id AS document_id, d.title AS document_title, d.document_number, d.status AS document_status, u.full_name AS user_full_name, u.identity_number AS user_identity_number, u.email AS user_email, r.name AS user_role_name, r.display_name AS user_role_display FROM " . $this->table . " l JOIN documents d ON d.id = l.document_id LEFT JOIN users u ON u.id = l.user_id LEFT JOIN roles r ON r.id = u.role_id ORDER BY l.created_at DESC LIMIT :limit";
-
-        $this->db->query($sql);
-        $this->db->bind('limit', $limit);
-
-        return $this->db->resultSet();
-    }
-
     public function getFilteredLogs($search = '', $action = '', $limit = 100)
     {
         $sql = "SELECT l.id, l.action, l.notes, l.created_at, d.id AS document_id, d.title AS document_title, d.document_number, d.status AS document_status, u.full_name AS user_full_name, u.identity_number AS user_identity_number, u.email AS user_email, r.name AS user_role_name, r.display_name AS user_role_display FROM " . $this->table . " l JOIN documents d ON d.id = l.document_id LEFT JOIN users u ON u.id = l.user_id LEFT JOIN roles r ON r.id = u.role_id WHERE 1=1";

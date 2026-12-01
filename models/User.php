@@ -52,15 +52,6 @@ class User
         return $user;
     }
 
-    public function findRoleByName($name)
-    {
-        $this->db->query("SELECT id FROM roles WHERE name = :name LIMIT 1");
-
-        $this->db->bind('name', $name);
-
-        return $this->db->single();
-    }
-
     public function getAllRoles()
     {
         $this->db->query("SELECT id, name, display_name FROM roles ORDER BY name ASC");

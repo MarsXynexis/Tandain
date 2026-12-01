@@ -14,7 +14,6 @@ class PDFStamper
     private const DUAL_HEIGHT_MM = 18.0;
     private const SIGNATURE_WIDTH_MM = 46.0;
     private const SIGNATURE_HEIGHT_MM = 18.0;
-    private const VIEWER_SCALE = 1.3;
 
     public static function describePdfException(Throwable $exception): string
     {
@@ -346,13 +345,7 @@ class PDFStamper
 
     private static function coordinateToMillimeters(float $coordinate, float $pageDimension): float
     {
-        if ($coordinate <= 1.0) {
-            $millimeters = $coordinate * $pageDimension;
-        } else {
-            $millimeters = $coordinate * 25.4 / (96.0 * self::VIEWER_SCALE);
-        }
-
-        return $millimeters;
+        return $coordinate * $pageDimension;
     }
 
     private static function verificationUrl(string $documentId): string

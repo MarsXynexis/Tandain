@@ -57,8 +57,8 @@ class CertificateController extends Controller
 
             if (!$this->verifyCsrfToken($csrfToken)) {
                 $this->setFlash('error', 'Sesi formulir tidak valid. Silakan coba kembali.');
-            } elseif (!is_string($passphrase) || !is_string($passphraseConfirmation) || strlen(trim($passphrase)) < 4) {
-                $this->setFlash('error', 'Passphrase minimal terdiri dari 4 karakter.');
+            } elseif (!is_string($passphrase) || !is_string($passphraseConfirmation) || strlen(trim($passphrase)) < 8) {
+                $this->setFlash('error', 'Passphrase minimal terdiri dari 8 karakter.');
             } elseif ($passphrase !== $passphraseConfirmation) {
                 $this->setFlash('error', 'Konfirmasi passphrase tidak cocok.');
             } else {

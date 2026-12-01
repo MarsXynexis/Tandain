@@ -8,43 +8,57 @@ class AuthController extends Controller
     {
         if (isset($_SESSION['user'])) {
             $this->redirect('/Tandain/dashboard');
-        }
+        } else {
+            $data['title'] = 'Login - Tandain';
+            $data['error'] = '';
+            $data['username'] = '';
+            $data['csrf_token'] = $this->getCsrfToken();
 
-        $data['title'] = 'Login - Tandain';
-        $data['error'] = '';
-        $data['username'] = '';
-        $data['csrf_token'] = $this->getCsrfToken();
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                $username = trim($_POST['username'] ?? $_POST['email'] ?? '');
+                $password = trim($_POST['password'] ?? '');
+                $csrfToken = $_POST['csrf_token'] ?? '';
+                $data['username'] = $username;
+                $rateLimitKey = strtolower($username) . '|' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $username = trim($_POST['username'] ?? $_POST['email'] ?? '');
-            $password = trim($_POST['password'] ?? '');
-            $csrfToken = $_POST['csrf_token'] ?? '';
-            $data['username'] = $username;
-
-            if (!$this->verifyCsrfToken($csrfToken)) {
-                $data['error'] = 'Sesi formulir tidak valid. Silakan muat ulang halaman.';
-            } elseif (empty($username) || empty($password)) {
-                $data['error'] = 'Data tidak boleh kosong.';
-            } else {
-                $userModel = $this->model('User');
-
-                $user = $userModel->findByUsername($username);
-
-                if ($user && !empty($user['password_hash']) && password_verify($password, $user['password_hash'])) {
-                    if ($user['status'] !== 'ACTIVE') {
-                        $data['error'] = 'Akun Anda ditangguhkan. Hubungi Administrator Tata Usaha.';
-                    } else {
-                        $this->establishUserSession($user);
-
-                        $this->redirect('/Tandain/dashboard');
-                    }
+                if (!$this->verifyCsrfToken($csrfToken)) {
+                    $data['error'] = 'Sesi formulir tidak valid. Silakan muat ulang halaman.';
+                } elseif (empty($username) || empty($password)) {
+                    $data['error'] = 'Data tidak boleh kosong.';
                 } else {
-                    $data['error'] = 'Email atau password salah.';
+                    $remainingSeconds = $this->getRateLimitRemainingSeconds('login', $rateLimitKey, 5, 900);
+
+                    if ($remainingSeconds > 0) {
+                        $remainingMinutes = (int) ceil($remainingSeconds / 60);
+                        $data['error'] = 'Terlalu banyak percobaan login gagal. Coba lagi dalam ' . $remainingMinutes . ' menit.';
+                    } else {
+                        $userModel = $this->model('User');
+                        $user = $userModel->findByUsername($username);
+
+                        if ($user && !empty($user['password_hash']) && password_verify($password, $user['password_hash'])) {
+                            if ($user['status'] !== 'ACTIVE') {
+                                $data['error'] = 'Akun Anda ditangguhkan. Hubungi Administrator Tata Usaha.';
+                            } else {
+                                $this->clearRateLimit('login', $rateLimitKey);
+                                $this->establishUserSession($user);
+
+                                $this->redirect('/Tandain/dashboard');
+                            }
+                        } else {
+                            $attempts = $this->recordRateLimitFailure('login', $rateLimitKey, 900);
+
+                            if ($attempts >= 5) {
+                                $data['error'] = 'Terlalu banyak percobaan login gagal. Akun dikunci sementara selama 15 menit.';
+                            } else {
+                                $data['error'] = 'Email atau password salah. Sisa percobaan: ' . (5 - $attempts) . '.';
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        $this->view('auth/login', $data);
+            $this->view('auth/login', $data);
+        }
     }
 
     public function google()

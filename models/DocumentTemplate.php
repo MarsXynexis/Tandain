@@ -62,23 +62,6 @@ class DocumentTemplate
         return $template;
     }
 
-    public function getTemplateByCode($code)
-    {
-        $template = false;
-        $cleanCode = strtoupper(trim((string) $code));
-
-        if ($cleanCode !== '') {
-            $sql = "SELECT t.*, u.full_name AS creator_name FROM " . $this->table . " t LEFT JOIN users u ON u.id = t.created_by WHERE UPPER(t.template_code) = :template_code LIMIT 1";
-
-            $this->db->query($sql);
-            $this->db->bind('template_code', $cleanCode);
-
-            $template = $this->db->single();
-        }
-
-        return $template;
-    }
-
     public function isCodeExists($code, $excludeId = null)
     {
         $exists = false;
