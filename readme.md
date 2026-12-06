@@ -4,7 +4,7 @@ Merupakan aplikasi Tanda Tangan Elektronik (TTE) yang dibuat untuk mempermudah k
 
 ![Screenshot Aplikasi](aplikasi_Tandain.png)
 
-**Live Demo** [https://www.figma.com/proto/jLefHDNK5UYLypeYEG9ofe/Tandain-Final?node-id=12-1273&scaling=scale-down&content-scaling=fixed&page-id=4%3A2&starting-point-node-id=8%3A17&show-proto-sidebar=1](https://www.figma.com/proto/jLefHDNK5UYLypeYEG9ofe/Tandain-Final?node-id=12-1273&scaling=scale-down&content-scaling=fixed&page-id=4%3A2&starting-point-node-id=8%3A17&show-proto-sidebar=1)
+**Live Demo** [https://s.pnj.ac.id/LiveDemoTandain](https://s.pnj.ac.id/LiveDemoTandain)
 
 ## Fitur Utama
 - Ajukan tanda tangan lebih dari satu orang dan berurutan

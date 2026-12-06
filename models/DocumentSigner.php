@@ -14,6 +14,8 @@ class DocumentSigner
 
     public function getDocumentsBySignerId($userId)
     {
+        // Penandatangan yang masih WAITING belum boleh melihat dokumen (khusus alur berurutan).
+        // Dokumen CANCELLED hanya tetap ditampilkan jika penandatangan tersebut sudah sempat menandatangani.
         $sql = "SELECT DISTINCT
             ds.id AS signer_row_id,
             ds.signing_order,
@@ -157,6 +159,10 @@ class DocumentSigner
         return $updated;
     }
 
+    /**
+     * Memproses penandatanganan dokumen secara atomik: validasi status & sertifikat,
+     * pembuatan tanda tangan RSA-SHA256 berantai, pembubuhan stempel PDF, dan pembaruan giliran.
+     */
     public function agreeDocument($documentId, $signerId, $passphrase)
     {
         if (!isValidUuid($documentId) || !isValidUuid($signerId)) {
@@ -181,6 +187,8 @@ class DocumentSigner
         try {
             $pdo->beginTransaction();
 
+            // Kunci baris secara konsisten (documents -> document_signers -> users -> signer_certificates)
+            // untuk mencegah race condition dan deadlock saat dua penandatangan menandatangani bersamaan.
             $documentQuery = $pdo->prepare(
                 "SELECT id, status, original_file_path, final_file_path,
                         initial_sha256_hash, final_sha256_hash, is_sequential, expires_at
@@ -264,6 +272,7 @@ class DocumentSigner
                 }
             }
 
+            // Penandatangan pertama memakai PDF & hash awal; penandatangan lanjutan menumpuk stempel di atas PDF final terakhir.
             $hasFinalFile = is_string($document['final_file_path']) && $document['final_file_path'] !== '';
             $relativePath = $hasFinalFile ? $document['final_file_path'] : $document['original_file_path'];
             $sourceHash = $hasFinalFile ? $document['final_sha256_hash'] : $document['initial_sha256_hash'];
@@ -332,6 +341,9 @@ class DocumentSigner
                 return ['ok' => false, 'message' => 'Kunci sertifikat tidak cocok. Hubungi administrator.'];
             }
 
+            // Bangun rantai hash tanda tangan: parent_hash mengikat tanda tangan ini ke signed_hash sebelumnya
+            // (atau initial_sha256_hash untuk penandatangan pertama). document_sha256 tetap mengacu pada hash PDF asli
+            // karena binary PDF berubah setiap kali stempel visual ditambahkan.
             $previousSignatureQuery = $pdo->prepare(
                 "SELECT signed_hash
                  FROM document_signers
@@ -480,6 +492,7 @@ class DocumentSigner
 
             $pdo->commit();
 
+            // Hapus PDF bertanda tangan versi sebelumnya hanya setelah commit berhasil; jika gagal sebelum commit, blok catch menghapus PDF baru.
             if ($previousSignedPath !== null && $previousSignedPath !== $newPdfAbsolutePath && is_file($previousSignedPath)) {
                 @unlink($previousSignedPath);
             }
@@ -576,6 +589,7 @@ class DocumentSigner
                 throw new RuntimeException('Signer status changed while rejecting the document.');
             }
 
+            // Hentikan seluruh penandatangan tersisa serta batalkan file bertanda tangan parsial karena dokumen ditolak.
             $pdo->prepare(
                 "UPDATE document_signers
                  SET status = 'CANCELLED'

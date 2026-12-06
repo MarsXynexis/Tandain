@@ -817,6 +817,8 @@ $requesterEmail = $user['email'] ?? '-';
       }
     }
 
+    // Alur pengajuan berbasis template: sinkronkan nomor urut terbaru, render PDF A4 di browser,
+    // petakan slot {{kolom_ttd_n}} ke auto_positions, lalu kirim via FormData AJAX.
     async function submitTemplateForm() {
       const selected = getSelectedTemplate();
 
@@ -914,6 +916,7 @@ $requesterEmail = $user['email'] ?? '-';
                 formData.append('signers[]', id);
               });
 
+              // Petakan posisi slot {{kolom_ttd_1}}, {{kolom_ttd_2}}, dst. sesuai urutan penandatangan yang dipilih.
               if (extractedSlots.length > 0) {
                 const slotsByNumber = {};
 
