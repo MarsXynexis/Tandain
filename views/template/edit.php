@@ -5,6 +5,7 @@
 <?php
 $templateData = $data['template'] ?? ($template ?? []);
 $schemaList = $data['schemaFields'] ?? ($schemaFields ?? []);
+$signatureSlotsList = $data['signatureSlots'] ?? ($signatureSlots ?? []);
 
 $templateId = $templateData['id'] ?? '';
 $titleValue = $templateData['title'] ?? '';
@@ -15,6 +16,7 @@ $rawActive = $templateData['is_active'] ?? false;
 $isActiveValue = ($rawActive === true || $rawActive === 1 || $rawActive === '1' || $rawActive === 't' || $rawActive === 'true');
 
 $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaList : []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+$initialSlotsJson = json_encode(array_values(is_array($signatureSlotsList) ? $signatureSlotsList : []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ?>
 
   <main class="flex-1 min-w-0 w-full p-6 lg:p-8 flex flex-col gap-6">
@@ -49,7 +51,10 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
 
       <form id="template-builder-form" method="POST" action="/Tandain/template/update/<?= urlencode($templateId); ?>" class="flex flex-col gap-6" novalidate>
 
-        <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-5">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['csrf_token'] ?? csrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+        <input type="hidden" id="signature-slots-hidden" name="signature_slots_json" value="">
+
+        <section data-step-only="1" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-5">
 
           <div class="flex items-center justify-between pb-3 border-b border-surface-container">
             <div class="flex items-center gap-2">
@@ -99,7 +104,7 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
 
         </section>
 
-        <section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-4">
+        <section data-step-only="1" class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-4">
 
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-surface-container">
             <div class="flex items-center gap-2">
@@ -130,8 +135,8 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-secondary text-[22px]">draw</span>
               <div>
-                <h2 class="font-headline-sm text-headline-sm font-semibold text-primary">Editor Naskah Surat</h2>
-                <p class="font-body-sm text-xs text-on-surface-variant">Susun isi surat pada lembar kerja A4. Kop dan footer resmi diterapkan otomatis oleh sistem.</p>
+                <h2 id="editor-section-title" class="font-headline-sm text-headline-sm font-semibold text-primary">Editor Naskah Surat</h2>
+                <p id="editor-section-subtitle" class="font-body-sm text-xs text-on-surface-variant">Susun isi surat pada lembar kerja A4. Kop dan footer resmi diterapkan otomatis oleh sistem.</p>
               </div>
             </div>
 
@@ -160,7 +165,7 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
                 }
               </style>
 
-              <div class="lg:sticky lg:top-20 z-20 bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 shadow-sm flex items-center justify-between gap-2">
+              <div data-step-only="1" class="lg:sticky lg:top-20 z-20 bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 shadow-sm flex items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-1">
                   <button type="button" data-cmd="bold" title="Tebal (Ctrl+B)" class="p-1.5 rounded-lg border border-outline-variant bg-surface-container-low hover:bg-surface-container text-primary transition-colors">
                     <span class="material-symbols-outlined text-[18px]">format_bold</span>
@@ -208,7 +213,7 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
                 </div>
               </div>
 
-              <div class="w-full overflow-x-auto rounded-2xl bg-surface-container border border-outline-variant p-4 sm:p-6 flex justify-center shadow-inner">
+              <div id="builder-step1-editor-wrap" data-step-only="1" class="w-full overflow-x-auto rounded-2xl bg-surface-container border border-outline-variant p-4 sm:p-6 shadow-inner">
 
                 <article class="pnj-a4-sheet shadow-2xl bg-white" id="pnj-a4-visual-sheet" style="max-width: 210mm;">
 
@@ -235,16 +240,29 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
 
               </div>
 
+              <div id="builder-step2-stage-wrap" class="hidden w-full overflow-x-auto rounded-2xl bg-surface-container border border-outline-variant p-4 sm:p-6 shadow-inner">
+
+                <?php
+                $letterSheetId = 'pnj-a4-position-sheet';
+                $letterBodyId = 'pnj-letter-position-body';
+                $letterBodyHtml = '';
+                require 'views/templates/official_letter_frame.php';
+                ?>
+
+              </div>
+
               <textarea id="html-content-hidden" name="html_content" class="hidden"><?= htmlspecialchars($htmlValue, ENT_QUOTES, 'UTF-8'); ?></textarea>
 
-              <p class="font-body-sm text-xs text-on-surface-variant flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-[16px] text-[#15803d]">check_circle</span>
-                <span>Naskah dinas wajib memuat minimal satu slot tanda tangan seperti <code class="font-code-tabular text-[#15803d] font-semibold">{{kolom_ttd_1}}</code>.</span>
+              <p id="editor-step-hint" class="font-body-sm text-xs text-on-surface-variant flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] text-secondary">info</span>
+                <span id="editor-step-hint-text">Susun badan surat dan variabel isian, lalu lanjut ke langkah Penandatangan untuk menempatkan kotak TTD.</span>
               </p>
 
             </div>
 
             <div class="xl:col-span-4 flex flex-col gap-4 xl:sticky xl:top-20 xl:self-start">
+
+              <div id="builder-step1-sidebar" class="flex flex-col gap-4">
 
               <div class="bg-surface-container-low/70 border border-outline-variant rounded-xl p-4 flex flex-col gap-3.5 shadow-sm">
                 <div>
@@ -264,12 +282,10 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
                 </div>
 
                 <div class="flex flex-col gap-1.5 pt-2.5 border-t border-outline-variant/60">
-                  <span class="text-xs font-semibold text-primary">Kedinasan &amp; Pengesahan</span>
+                  <span class="text-xs font-semibold text-primary">Kedinasan</span>
                   <div class="flex flex-wrap gap-1.5">
                     <button type="button" data-insert-tag="{{nomor_surat}}" title="Nomor naskah dinas resmi" class="btn-md inline-flex border border-outline-variant bg-white hover:border-[#bfdbfe] hover:bg-[#eff6ff] hover:text-[#004B87] text-primary font-code-tabular font-medium transition-colors shadow-sm">{{nomor_surat}}</button>
                     <button type="button" data-insert-tag="{{tanggal_surat}}" title="Tanggal naskah dinas" class="btn-md inline-flex border border-outline-variant bg-white hover:border-[#bfdbfe] hover:bg-[#eff6ff] hover:text-[#004B87] text-primary font-code-tabular font-medium transition-colors shadow-sm">{{tanggal_surat}}</button>
-                    <button type="button" data-insert-tag="{{kolom_ttd_1}}" title="Slot tanda tangan pejabat 1" class="btn-md inline-flex border border-[#bbf7d0] bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#15803d] font-code-tabular font-semibold transition-colors shadow-sm">{{kolom_ttd_1}}</button>
-                    <button type="button" data-insert-tag="{{kolom_ttd_2}}" title="Slot tanda tangan pejabat 2" class="btn-md inline-flex border border-[#bbf7d0] bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#15803d] font-code-tabular font-semibold transition-colors shadow-sm">{{kolom_ttd_2}}</button>
                   </div>
                 </div>
 
@@ -339,21 +355,37 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
                 </div>
               </div>
 
+              </div>
+
+              <?php require 'views/template/signer_step_panel.php'; ?>
+
             </div>
 
           </div>
 
         </section>
 
-        <div class="flex flex-wrap items-center justify-end gap-3 pt-2 pb-6">
-          <a href="/Tandain/template" class="btn-md inline-flex border border-outline-variant text-on-surface-variant hover:text-primary hover:bg-surface-container-low font-semibold transition-colors">
-            Batal
-          </a>
-
-          <button type="submit" class="btn-lg inline-flex items-center gap-2 bg-brand hover:bg-brand-hover text-white font-semibold transition-all shadow-sm active:scale-[0.98]">
-            <span class="material-symbols-outlined text-[18px]">save</span>
-            <span>Simpan Perubahan</span>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 pb-6">
+          <button id="btn-prev-step" type="button" class="btn-md hidden items-center gap-1.5 border border-outline-variant bg-white hover:bg-surface-container-low text-primary font-semibold transition-colors">
+            <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+            <span>Kembali ke Naskah</span>
           </button>
+
+          <div class="flex flex-wrap items-center justify-end gap-3 ml-auto">
+            <a href="/Tandain/template" class="btn-md inline-flex border border-outline-variant text-on-surface-variant hover:text-primary hover:bg-surface-container-low font-semibold transition-colors">
+              Batal
+            </a>
+
+            <button id="btn-next-step" type="button" class="btn-lg inline-flex items-center gap-2 bg-brand hover:bg-brand-hover text-white font-semibold transition-all shadow-sm active:scale-[0.98]">
+              <span>Lanjut ke Penandatangan</span>
+              <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </button>
+
+            <button id="btn-submit-template" type="submit" class="btn-lg hidden items-center gap-2 bg-brand hover:bg-brand-hover text-white font-semibold transition-all shadow-sm active:scale-[0.98]">
+              <span class="material-symbols-outlined text-[18px]">save</span>
+              <span>Simpan Perubahan</span>
+            </button>
+          </div>
         </div>
 
       </form>
@@ -478,12 +510,14 @@ $initialSchemaJson = json_encode(array_values(is_array($schemaList) ? $schemaLis
 
   <script src="/Tandain/assets/js/html2canvas.min.js"></script>
   <script src="/Tandain/assets/js/jspdf.umd.min.js"></script>
+  <script src="/Tandain/assets/js/signer-picker.js"></script>
   <script src="/Tandain/assets/js/pnj-letter-renderer.js"></script>
   <script src="/Tandain/assets/js/template-builder.js"></script>
 
   <script>
     setupTemplateBuilder({
       initialSchemaFields: <?= $initialSchemaJson; ?>,
+      initialSignatureSlots: <?= $initialSlotsJson; ?>,
       loadDefaultBody: false
     });
   </script>

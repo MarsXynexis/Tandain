@@ -159,6 +159,39 @@ class DocumentSigner
         return $updated;
     }
 
+    public function mustIncludeQrFromSigners(array $signers, $signerId)
+    {
+        $otherSignedWithQr = false;
+        $otherUnsignedCount = 0;
+
+        foreach ($signers as $signerRow) {
+            if ((string) ($signerRow['signer_id'] ?? '') !== (string) $signerId) {
+                $rowStatus = (string) ($signerRow['status'] ?? '');
+                $rowStamp = (string) ($signerRow['stamp_type'] ?? 'DUAL_DISPLAY');
+
+                if ($rowStatus === 'SIGNED' && in_array($rowStamp, ['DUAL_DISPLAY', 'QR_ONLY'], true)) {
+                    $otherSignedWithQr = true;
+                } elseif (in_array($rowStatus, ['WAITING', 'CURRENT_TURN'], true)) {
+                    $otherUnsignedCount++;
+                }
+            }
+        }
+
+        return !$otherSignedWithQr && $otherUnsignedCount === 0;
+    }
+
+    public function mustIncludeQr($documentId, $signerId)
+    {
+        $mustInclude = false;
+
+        if (isValidUuid($documentId) && isValidUuid($signerId)) {
+            $signers = $this->getSignerByDocumentId($documentId);
+            $mustInclude = $this->mustIncludeQrFromSigners($signers, $signerId);
+        }
+
+        return $mustInclude;
+    }
+
     /**
      * Memproses penandatanganan dokumen secara atomik: validasi status & sertifikat,
      * pembuatan tanda tangan RSA-SHA256 berantai, pembubuhan stempel PDF, dan pembaruan giliran.
@@ -225,6 +258,22 @@ class DocumentSigner
             if (!$signer || $signer['status'] !== 'CURRENT_TURN') {
                 $pdo->rollBack();
                 return ['ok' => false, 'message' => 'Dokumen tidak sedang menunggu giliran Anda.'];
+            }
+
+            if (($signer['stamp_type'] ?? 'DUAL_DISPLAY') === 'SIGNATURE_ONLY') {
+                $allSignersQuery = $pdo->prepare(
+                    "SELECT signer_id, status, stamp_type
+                     FROM document_signers
+                     WHERE document_id = ?
+                     FOR UPDATE"
+                );
+                $allSignersQuery->execute([$documentId]);
+                $allSigners = $allSignersQuery->fetchAll(PDO::FETCH_ASSOC);
+
+                if ($this->mustIncludeQrFromSigners($allSigners, $signerId)) {
+                    $pdo->rollBack();
+                    return ['ok' => false, 'message' => 'Dokumen wajib memuat minimal satu QR verifikasi. Pilih mode TTD + QR atau QR Saja terlebih dahulu.'];
+                }
             }
 
             $userQuery = $pdo->prepare(
@@ -324,7 +373,22 @@ class DocumentSigner
             $privateKey = openssl_pkey_get_private($certificate['encrypted_private_key'], $passphrase);
             if ($privateKey === false) {
                 $pdo->rollBack();
-                return ['ok' => false, 'message' => 'Passphrase sertifikat tidak benar.'];
+
+                try {
+                    $auditStmt = $pdo->prepare(
+                        "INSERT INTO document_audit_logs (document_id, user_id, action, notes)
+                         VALUES (?, ?, 'PASSPHRASE_FAILED', ?)"
+                    );
+                    $auditStmt->execute([
+                        $documentId,
+                        $signerId,
+                        'Percobaan verifikasi passphrase sertifikat digital gagal saat penandatanganan.',
+                    ]);
+                } catch (Throwable $auditException) {
+                    error_log('Failed to log PASSPHRASE_FAILED for document ' . $documentId . ': ' . $auditException->getMessage());
+                }
+
+                return ['ok' => false, 'code' => 'WRONG_PASSPHRASE', 'message' => 'Passphrase sertifikat tidak benar.'];
             }
 
             $privateDetails = openssl_pkey_get_details($privateKey);
@@ -391,7 +455,8 @@ class DocumentSigner
                 (string) $signer['stamp_type'],
                 (int) $signer['page_number'],
                 (float) $signer['coord_x'],
-                (float) $signer['coord_y']
+                (float) $signer['coord_y'],
+                is_string($signedAt) ? $signedAt : null
             );
             $newPdfAbsolutePath = dirname(__DIR__) . DIRECTORY_SEPARATOR
                 . str_replace('/', DIRECTORY_SEPARATOR, $newPdfRelativePath);
@@ -628,34 +693,5 @@ class DocumentSigner
 
             throw $exception;
         }
-    }
-
-
-
-    public function createSigner($data)
-    {
-        $sql = "INSERT INTO " . $this->table . " (document_id, signer_id, signing_order, status, stamp_type, page_number, coord_x, coord_y) VALUES (:document_id, :signer_id, :signing_order, :status, :stamp_type, :page_number, :coord_x, :coord_y)";
-
-        $this->db->query($sql);
-
-        $this->db->bind('document_id', $data['document_id']);
-        $this->db->bind('signer_id', $data['signer_id']);
-        $this->db->bind('signing_order', $data['signing_order']);
-        $this->db->bind('status', $data['status'] ?? 'WAITING');
-        $this->db->bind('stamp_type', $data['stamp_type'] ?? 'DUAL_DISPLAY');
-        $this->db->bind('page_number', $data['page_number'] ?? 1);
-        $this->db->bind('coord_x', $data['coord_x'] ?? 0);
-        $this->db->bind('coord_y', $data['coord_y'] ?? 0);
-
-        return $this->db->execute();
-    }
-
-    public function deleteByDocumentId($documentId)
-    {
-        $this->db->query("DELETE FROM " . $this->table . " WHERE document_id = :document_id");
-
-        $this->db->bind('document_id', $documentId);
-
-        return $this->db->execute();
     }
 }

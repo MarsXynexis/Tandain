@@ -27,109 +27,108 @@ class InboxController extends Controller
 
         $documentSignerModel = $this->model('DocumentSigner');
         $documentId = trim($_GET['document_id'] ?? '');
+        $document = ($documentId !== '') ? $documentSignerModel->getDetailDocumentById($documentId, $data['user']['id']) : null;
+        $redirectUrl = '';
+        $downloadFile = '';
 
-        if ($documentId === '') {
-            header('Location: /Tandain/inbox');
-            exit;
-        }
+        if (!$document) {
+            $redirectUrl = '/Tandain/inbox';
+        } elseif (($_GET['download'] ?? '') === 'signed') {
+            $finalFilePath = $document['final_file_path'] ?? '';
 
-        $data['document'] = $documentSignerModel->getDetailDocumentById($documentId, $data['user']['id']);
-
-        if (!$data['document']) {
-            header('Location: /Tandain/inbox');
-            exit;
-        }
-
-        if (($_GET['download'] ?? '') === 'signed') {
-            $finalFilePath = $data['document']['final_file_path'] ?? '';
             if (
-                $data['document']['status'] !== 'COMPLETED'
+                $document['status'] !== 'COMPLETED'
                 || !is_string($finalFilePath)
                 || !preg_match('/\Auploads\/(?:documents|signed)\/[A-Za-z0-9._-]+\.pdf\z/i', $finalFilePath)
             ) {
                 $this->setFlash('error', 'Berkas Signed belum tersedia.');
-                $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-            }
 
-            $finalFile = $finalFilePath;
-            if (!is_file($finalFile) || !is_readable($finalFile)) {
+                $redirectUrl = '/Tandain/inbox/detail?document_id=' . rawurlencode($documentId);
+            } elseif (!is_file($finalFilePath) || !is_readable($finalFilePath)) {
                 error_log('Signed document file is missing or unreadable for document ' . $documentId);
+
                 $this->setFlash('error', 'Berkas Signed tidak dapat diunduh saat ini.');
-                $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
+
+                $redirectUrl = '/Tandain/inbox/detail?document_id=' . rawurlencode($documentId);
+            } else {
+                $downloadFile = $finalFilePath;
             }
+        } else {
+            $data['document'] = $document;
+            $data['signers'] = $documentSignerModel->getSignerByDocumentId($documentId);
+            $data['must_include_qr'] = $documentSignerModel->mustIncludeQrFromSigners($data['signers'], $data['user']['id']);
 
-            header('Content-Type: application/pdf');
-            header('Content-Length: ' . filesize($finalFile));
-            header('Content-Disposition: attachment; filename="signed-document-' . $documentId . '.pdf"');
-            header('X-Content-Type-Options: nosniff');
-            readfile($finalFile);
-            exit;
-        }
+            foreach ($data['signers'] as &$signer) {
+                if ($signer['signer_id'] === $data['user']['id']) {
+                    $signaturePath = $signer['signer_signature_image_path'] ?? '';
+                    $isValidSignaturePath = is_string($signaturePath)
+                        && preg_match('/\Auploads\/signatures\/[A-Za-z0-9._-]+\.png\z/i', $signaturePath);
 
-        $data['signers'] = $documentSignerModel->getSignerByDocumentId($documentId);
-        foreach ($data['signers'] as &$signer) {
-            if ($signer['signer_id'] !== $data['user']['id']) {
-                continue;
+                    $signer['has_active_signature'] = $isValidSignaturePath && is_file($signaturePath);
+                }
             }
-
-            $signaturePath = $signer['signer_signature_image_path'] ?? '';
-            $signatureFile = '';
+            unset($signer);
 
             if (
-                is_string($signaturePath)
-                && preg_match('/\Auploads\/signatures\/[A-Za-z0-9._-]+\.png\z/i', $signaturePath)
+                $data['document']['signer_status'] === 'CURRENT_TURN'
+                && $data['document']['status'] === 'IN_PROGRESS'
             ) {
-                $signatureFile = dirname(__DIR__) . DIRECTORY_SEPARATOR
-                    . str_replace('/', DIRECTORY_SEPARATOR, $signaturePath);
-            }
+                $currentSigner = null;
 
-            $signer['has_active_signature'] = $signatureFile !== '' && is_file($signatureFile);
-        }
-        unset($signer);
+                foreach ($data['signers'] as $signer) {
+                    if ($signer['signer_id'] === $data['user']['id']) {
+                        $currentSigner = $signer;
+                        break;
+                    }
+                }
 
-        if (
-            $data['document']['signer_status'] === 'CURRENT_TURN'
-            && $data['document']['status'] === 'IN_PROGRESS'
-        ) {
-            $currentSigner = null;
-            foreach ($data['signers'] as $signer) {
-                if ($signer['signer_id'] === $data['user']['id']) {
-                    $currentSigner = $signer;
-                    break;
+                $hasActiveCertificate = $currentSigner !== null && (int) ($currentSigner['has_active_cert'] ?? 0) === 1;
+                $hasActiveSignature = $currentSigner !== null && !empty($currentSigner['has_active_signature']);
+                $currentStampType = (string) ($currentSigner['stamp_type'] ?? $data['document']['signer_stamp_type'] ?? 'DUAL_DISPLAY');
+                $requiresSignatureImage = $currentStampType !== 'QR_ONLY';
+                $expiryTimestamp = !empty($data['document']['expires_at']) ? strtotime((string) $data['document']['expires_at']) : false;
+                $isDocumentExpired = $expiryTimestamp !== false && date('Y-m-d', $expiryTimestamp) < date('Y-m-d');
+
+                if ($isDocumentExpired) {
+                    $data['signing_warning'] = 'Dokumen ini telah melewati batas kedaluwarsa (' . formatTanggalIndo($data['document']['expires_at']) . ') sehingga tidak dapat ditandatangani.';
+                } elseif ($data['must_include_qr'] && $currentStampType === 'SIGNATURE_ONLY') {
+                    $data['signing_warning'] = 'Dokumen wajib memuat minimal satu QR verifikasi. Pilih mode TTD + QR atau QR Saja sebelum menandatangani.';
+                } elseif (!$hasActiveCertificate || ($requiresSignatureImage && !$hasActiveSignature)) {
+                    $missingItems = [];
+
+                    if (!$hasActiveCertificate) {
+                        $missingItems[] = 'sertifikat TTE aktif';
+                    }
+
+                    if ($requiresSignatureImage && !$hasActiveSignature) {
+                        $missingItems[] = 'gambar tanda tangan aktif';
+                    }
+
+                    if ($hasActiveCertificate && $requiresSignatureImage && !$hasActiveSignature) {
+                        $data['signing_warning'] = 'Untuk menyetujui dokumen, lengkapi gambar tanda tangan aktif terlebih dahulu atau pilih mode QR Saja.';
+                    } else {
+                        $data['signing_warning'] = 'Untuk menyetujui dokumen, lengkapi terlebih dahulu ' . implode(' dan ', $missingItems) . '.';
+                    }
                 }
             }
 
-            $hasActiveCertificate = $currentSigner !== null && (int) ($currentSigner['has_active_cert'] ?? 0) === 1;
-            $hasActiveSignature = $currentSigner !== null && !empty($currentSigner['has_active_signature']);
-            $currentStampType = (string) ($currentSigner['stamp_type'] ?? $data['document']['signer_stamp_type'] ?? 'DUAL_DISPLAY');
-            $requiresSignatureImage = $currentStampType !== 'QR_ONLY';
-            $expiryTimestamp = !empty($data['document']['expires_at']) ? strtotime((string) $data['document']['expires_at']) : false;
-            $isDocumentExpired = $expiryTimestamp !== false && date('Y-m-d', $expiryTimestamp) < date('Y-m-d');
-
-            if ($isDocumentExpired) {
-                $data['signing_warning'] = 'Dokumen ini telah melewati batas kedaluwarsa (' . formatTanggalIndo($data['document']['expires_at']) . ') sehingga tidak dapat ditandatangani.';
-            } elseif (!$hasActiveCertificate || ($requiresSignatureImage && !$hasActiveSignature)) {
-                $missingItems = [];
-
-                if (!$hasActiveCertificate) {
-                    $missingItems[] = 'sertifikat TTE aktif';
-                }
-
-                if ($requiresSignatureImage && !$hasActiveSignature) {
-                    $missingItems[] = 'gambar tanda tangan aktif';
-                }
-
-                if ($hasActiveCertificate && $requiresSignatureImage && !$hasActiveSignature) {
-                    $data['signing_warning'] = 'Untuk menyetujui dokumen, lengkapi gambar tanda tangan aktif terlebih dahulu atau pilih mode QR Saja.';
-                } else {
-                    $data['signing_warning'] = 'Untuk menyetujui dokumen, lengkapi terlebih dahulu ' . implode(' dan ', $missingItems) . '.';
-                }
-            }
+            $data['stamp_csrf_token'] = $this->getCsrfToken();
         }
 
-        $data['stamp_csrf_token'] = $this->getCsrfToken();
+        if ($redirectUrl !== '') {
+            $this->redirect($redirectUrl);
+        } elseif ($downloadFile !== '') {
+            header('Content-Type: application/pdf');
+            header('Content-Length: ' . filesize($downloadFile));
+            header('Content-Disposition: attachment; filename="signed-document-' . rawurlencode($documentId) . '.pdf"');
+            header('X-Content-Type-Options: nosniff');
 
-        $this->view('inbox/detail', $data);
+            readfile($downloadFile);
+
+            exit;
+        } else {
+            $this->view('inbox/detail', $data);
+        }
     }
 
     public function updateStampType()
@@ -140,6 +139,7 @@ class InboxController extends Controller
         $documentId = is_string($documentIdInput) ? trim($documentIdInput) : '';
         $stampType = $_POST['stamp_type'] ?? '';
         $csrfToken = $_POST['csrf_token'] ?? '';
+        $redirectUrl = '/Tandain/inbox';
 
         if (
             $_SERVER['REQUEST_METHOD'] !== 'POST'
@@ -148,28 +148,28 @@ class InboxController extends Controller
             || !$this->verifyCsrfToken($csrfToken)
         ) {
             $this->setFlash('error', 'Pilihan tanda tangan tidak valid. Silakan coba lagi.');
-            $this->redirect('/Tandain/inbox');
+        } else {
+            $documentSignerModel = $this->model('DocumentSigner');
+            $document = $documentSignerModel->getDetailDocumentById($documentId, $_SESSION['user']['id']);
+
+            if (!$document || $document['signer_status'] !== 'CURRENT_TURN') {
+                $this->setFlash('error', 'Pilihan tanda tangan hanya dapat diubah saat dokumen menunggu giliran Anda.');
+            } else {
+                $redirectUrl = '/Tandain/inbox/detail?document_id=' . rawurlencode($documentId);
+
+                if ($stampType === 'SIGNATURE_ONLY' && $documentSignerModel->mustIncludeQr($documentId, $_SESSION['user']['id'])) {
+                    $this->setFlash('error', 'Dokumen wajib memuat minimal satu QR verifikasi. Pilih mode TTD + QR atau QR Saja.');
+                } elseif ($document['signer_stamp_type'] !== $stampType) {
+                    if ($documentSignerModel->updateStampType($documentId, $_SESSION['user']['id'], $stampType)) {
+                        $this->setFlash('success', 'Pilihan tanda tangan berhasil diperbarui.');
+                    } else {
+                        $this->setFlash('error', 'Gagal menyimpan pilihan tanda tangan. Silakan coba lagi.');
+                    }
+                }
+            }
         }
 
-        $documentSignerModel = $this->model('DocumentSigner');
-        $document = $documentSignerModel->getDetailDocumentById($documentId, $_SESSION['user']['id']);
-
-        if (!$document || $document['signer_status'] !== 'CURRENT_TURN') {
-            $this->setFlash('error', 'Pilihan tanda tangan hanya dapat diubah saat dokumen menunggu giliran Anda.');
-            $this->redirect('/Tandain/inbox');
-        }
-
-        if ($document['signer_stamp_type'] === $stampType) {
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-        }
-
-        if (!$documentSignerModel->updateStampType($documentId, $_SESSION['user']['id'], $stampType)) {
-            $this->setFlash('error', 'Gagal menyimpan pilihan tanda tangan. Silakan coba lagi.');
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-        }
-
-        $this->setFlash('success', 'Pilihan tanda tangan berhasil diperbarui.');
-        $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
+        $this->redirect($redirectUrl);
     }
 
     public function agree()
@@ -180,6 +180,7 @@ class InboxController extends Controller
         $documentId = is_string($documentIdInput) ? trim($documentIdInput) : '';
         $passphrase = $_POST['passphrase'] ?? '';
         $csrfToken = $_POST['csrf_token'] ?? '';
+        $redirectUrl = '/Tandain/inbox';
 
         if (
             $_SERVER['REQUEST_METHOD'] !== 'POST'
@@ -188,37 +189,63 @@ class InboxController extends Controller
             || !$this->verifyCsrfToken($csrfToken)
         ) {
             $this->setFlash('error', 'Permintaan tidak valid. Silakan coba lagi.');
-            $this->redirect('/Tandain/inbox');
-        }
+        } else {
+            $redirectUrl = '/Tandain/inbox/detail?document_id=' . rawurlencode($documentId);
+            $rateLimitKey = (string) $_SESSION['user']['id'];
+            $remainingSeconds = $this->getRateLimitRemainingSeconds('passphrase', $rateLimitKey, 5, 900);
 
-        $documentSignerModel = $this->model('DocumentSigner');
-        try {
-            $result = $documentSignerModel->agreeDocument($documentId, $_SESSION['user']['id'], $passphrase);
-        } catch (Throwable $exception) {
-            error_log('Inbox signature failed for document ' . $documentId . ': ' . $exception->getMessage());
+            if ($remainingSeconds > 0) {
+                $remainingMinutes = (int) ceil($remainingSeconds / 60);
 
-            $errorMessage = 'Terjadi kesalahan saat menyetujui dokumen. Silakan coba lagi.';
+                $this->setFlash('error', 'Terlalu banyak percobaan passphrase salah. Coba lagi dalam ' . $remainingMinutes . ' menit.');
+            } else {
+                $documentSignerModel = $this->model('DocumentSigner');
+                $result = null;
 
-            if ($exception instanceof \setasign\Fpdi\FpdiException) {
-                $errorMessage = PDFStamper::describePdfException($exception);
+                try {
+                    $result = $documentSignerModel->agreeDocument($documentId, $_SESSION['user']['id'], $passphrase);
+                } catch (Throwable $exception) {
+                    error_log('Inbox signature failed for document ' . $documentId . ': ' . $exception->getMessage());
+
+                    $errorMessage = 'Terjadi kesalahan saat menyetujui dokumen. Silakan coba lagi.';
+
+                    if ($exception instanceof \setasign\Fpdi\FpdiException) {
+                        $errorMessage = PDFStamper::describePdfException($exception);
+                    }
+
+                    $this->setFlash('error', $errorMessage);
+                }
+
+                if (is_array($result)) {
+                    if (!$result['ok']) {
+                        if (($result['code'] ?? '') === 'WRONG_PASSPHRASE') {
+                            $attempts = $this->recordRateLimitFailure('passphrase', $rateLimitKey, 900);
+
+                            if ($attempts >= 5) {
+                                $this->setFlash('error', 'Passphrase sertifikat salah 5 kali berturut-turut. Penandatanganan dikunci sementara selama 15 menit.');
+                            } else {
+                                $this->setFlash('error', 'Passphrase sertifikat tidak benar. Sisa percobaan: ' . (5 - $attempts) . '.');
+                            }
+                        } else {
+                            $this->setFlash('error', $result['message']);
+                        }
+                    } else {
+                        $this->clearRateLimit('passphrase', $rateLimitKey);
+
+                        $this->setFlash(
+                            'success',
+                            $result['completed']
+                                ? 'Tanda tangan digital berhasil dibubuhkan. Proses dokumen telah selesai.'
+                                : 'Tanda tangan digital berhasil dibubuhkan. Dokumen diteruskan ke penandatangan berikutnya.'
+                        );
+
+                        $redirectUrl = '/Tandain/inbox/';
+                    }
+                }
             }
-
-            $this->setFlash('error', $errorMessage);
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
         }
 
-        if (!$result['ok']) {
-            $this->setFlash('error', $result['message']);
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-        }
-
-        $this->setFlash(
-            'success',
-            $result['completed']
-                ? 'Tanda tangan digital berhasil dibubuhkan. Proses dokumen telah selesai.'
-                : 'Tanda tangan digital berhasil dibubuhkan. Dokumen diteruskan ke penandatangan berikutnya.'
-        );
-        $this->redirect('/Tandain/inbox/');
+        $this->redirect($redirectUrl);
     }
 
     public function reject()
@@ -230,6 +257,7 @@ class InboxController extends Controller
         $reasonInput = $_POST['rejection_reason'] ?? '';
         $reason = is_string($reasonInput) ? trim($reasonInput) : '';
         $csrfToken = $_POST['csrf_token'] ?? '';
+        $redirectUrl = '/Tandain/inbox';
 
         if (
             $_SERVER['REQUEST_METHOD'] !== 'POST'
@@ -237,30 +265,34 @@ class InboxController extends Controller
             || !$this->verifyCsrfToken($csrfToken)
         ) {
             $this->setFlash('error', 'Permintaan tidak valid. Silakan coba lagi.');
-            $this->redirect('/Tandain/inbox');
+        } else {
+            $redirectUrl = '/Tandain/inbox/detail?document_id=' . rawurlencode($documentId);
+
+            if ($reason === '' || strlen($reason) > 1000) {
+                $this->setFlash('error', 'Alasan penolakan wajib diisi dan maksimal 1000 karakter.');
+            } else {
+                $documentSignerModel = $this->model('DocumentSigner');
+                $result = null;
+
+                try {
+                    $result = $documentSignerModel->rejectDocument($documentId, $_SESSION['user']['id'], $reason);
+                } catch (Throwable $exception) {
+                    error_log('Inbox rejection failed for document ' . $documentId . ': ' . $exception->getMessage());
+
+                    $this->setFlash('error', 'Terjadi kesalahan saat menolak dokumen. Silakan coba lagi.');
+                }
+
+                if (is_array($result)) {
+                    if (!$result['ok']) {
+                        $this->setFlash('error', $result['message']);
+                    } else {
+                        $this->setFlash('success', 'Dokumen berhasil ditolak dan alasan telah dicatat.');
+                    }
+                }
+            }
         }
 
-        if ($reason === '' || strlen($reason) > 1000) {
-            $this->setFlash('error', 'Alasan penolakan wajib diisi dan maksimal 1000 karakter.');
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-        }
-
-        $documentSignerModel = $this->model('DocumentSigner');
-        try {
-            $result = $documentSignerModel->rejectDocument($documentId, $_SESSION['user']['id'], $reason);
-        } catch (Throwable $exception) {
-            error_log('Inbox rejection failed for document ' . $documentId . ': ' . $exception->getMessage());
-            $this->setFlash('error', 'Terjadi kesalahan saat menolak dokumen. Silakan coba lagi.');
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-        }
-
-        if (!$result['ok']) {
-            $this->setFlash('error', $result['message']);
-            $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
-        }
-
-        $this->setFlash('success', 'Dokumen berhasil ditolak dan alasan telah dicatat.');
-        $this->redirect('/Tandain/inbox/detail?document_id=' . rawurlencode($documentId));
+        $this->redirect($redirectUrl);
     }
 
     public function file($documentId = null)

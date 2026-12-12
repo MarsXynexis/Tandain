@@ -345,15 +345,27 @@ class VerificationController extends Controller
             $rawCertStatus = (string) ($signer['cert_status'] ?? '');
             $validFromTimestamp = !empty($signer['valid_from']) ? strtotime((string) $signer['valid_from']) : false;
             $validUntilTimestamp = !empty($signer['valid_until']) ? strtotime((string) $signer['valid_until']) : false;
+            $revokedAtTimestamp = !empty($signer['revoked_at']) ? strtotime((string) $signer['revoked_at']) : false;
+            $signedAtTimestamp = !empty($signer['signed_at']) ? strtotime((string) $signer['signed_at']) : false;
+            $referenceTime = $signedAtTimestamp !== false ? $signedAtTimestamp : $now;
+            $certHistoryNote = '';
 
-            if ($rawCertStatus === 'REVOKED') {
+            if ($rawCertStatus === '') {
+                $certEffectiveStatus = 'UNKNOWN';
+            } elseif ($rawCertStatus === 'REVOKED' && ($revokedAtTimestamp === false || $revokedAtTimestamp <= $referenceTime)) {
                 $certEffectiveStatus = 'REVOKED';
-            } elseif ($rawCertStatus === 'EXPIRED' || ($validUntilTimestamp !== false && $validUntilTimestamp < $now)) {
+            } elseif ($validUntilTimestamp !== false && $validUntilTimestamp < $referenceTime) {
                 $certEffectiveStatus = 'EXPIRED';
-            } elseif ($rawCertStatus === 'ACTIVE' && $validFromTimestamp !== false && $validFromTimestamp > $now) {
+            } elseif ($validFromTimestamp !== false && $validFromTimestamp > $referenceTime) {
                 $certEffectiveStatus = 'NOT_YET_VALID';
-            } elseif ($rawCertStatus === 'ACTIVE') {
+            } elseif (in_array($rawCertStatus, ['ACTIVE', 'EXPIRED', 'REVOKED'], true)) {
                 $certEffectiveStatus = 'ACTIVE';
+
+                if ($rawCertStatus === 'REVOKED' && $revokedAtTimestamp !== false) {
+                    $certHistoryNote = 'Sah saat ditandatangani (dicabut/diperbarui ' . formatTanggalIndo($signer['revoked_at']) . ')';
+                } elseif ($validUntilTimestamp !== false && $validUntilTimestamp < $now) {
+                    $certHistoryNote = 'Sah saat ditandatangani (masa berlaku berakhir ' . formatTanggalIndo($signer['valid_until']) . ')';
+                }
             } else {
                 $certEffectiveStatus = 'UNKNOWN';
             }
@@ -372,6 +384,7 @@ class VerificationController extends Controller
 
             $signer['rsa_verified'] = $rsaVerified;
             $signer['cert_effective_status'] = $certEffectiveStatus;
+            $signer['cert_history_note'] = $certHistoryNote;
             $enrichedSigners[] = $signer;
         }
 
@@ -399,15 +412,15 @@ class VerificationController extends Controller
             $certIssues = [];
 
             if ($hasRevokedCert) {
-                $certIssues[] = 'telah dicabut';
+                $certIssues[] = 'telah dicabut sebelum penandatanganan';
             }
 
             if ($hasExpiredCert) {
-                $certIssues[] = 'sudah kedaluwarsa';
+                $certIssues[] = 'sudah kedaluwarsa saat penandatanganan';
             }
 
             if ($hasNotYetValidCert) {
-                $certIssues[] = 'belum memasuki masa berlaku';
+                $certIssues[] = 'belum memasuki masa berlaku saat penandatanganan';
             }
 
             if (count($certIssues) === 1) {

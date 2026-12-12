@@ -20,10 +20,12 @@ foreach ($data['signers'] as $signer) {
 $hasActiveCertificate = $currentSigner !== null && (int) ($currentSigner['has_active_cert'] ?? 0) === 1;
 $hasActiveSignature = $currentSigner !== null && !empty($currentSigner['has_active_signature']);
 $currentStampType = (string) ($currentSigner['stamp_type'] ?? $document['signer_stamp_type'] ?? 'DUAL_DISPLAY');
+$mustIncludeQr = !empty($data['must_include_qr']);
+$isInvalidSignatureOnly = $mustIncludeQr && $currentStampType === 'SIGNATURE_ONLY';
 $requiresSignatureImage = $currentStampType !== 'QR_ONLY';
 $expiryTimestamp = !empty($document['expires_at']) ? strtotime((string) $document['expires_at']) : false;
 $isDocumentExpired = $expiryTimestamp !== false && date('Y-m-d', $expiryTimestamp) < date('Y-m-d');
-$canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requiresSignatureImage || $hasActiveSignature);
+$canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $hasActiveCertificate && (!$requiresSignatureImage || $hasActiveSignature);
 ?>
 
 <main class="flex-1 min-w-0 w-full p-6 lg:p-8 flex flex-col gap-6">
@@ -332,8 +334,9 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                             type="submit"
                                             name="stamp_type"
                                             value="SIGNATURE_ONLY"
+                                            <?= $mustIncludeQr ? 'disabled title="Dokumen wajib memuat minimal satu QR verifikasi"' : ''; ?>
                                             aria-pressed="<?= $signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'true' : 'false'; ?>"
-                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'; ?>">
+                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $mustIncludeQr ? 'cursor-not-allowed border-outline-variant bg-surface-container text-on-surface-variant opacity-50' : ($signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'); ?>">
                                             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">draw</span>
                                             <span>TTD Polos</span>
                                         </button>
@@ -355,6 +358,9 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code</span>
                                             <span>QR Saja</span>
                                         </button>
+                                        <?php if ($mustIncludeQr): ?>
+                                            <p class="w-full text-[11px] text-on-surface-variant">Minimal satu stempel pada dokumen wajib menyertakan QR verifikasi.</p>
+                                        <?php endif; ?>
                                         <?php if (!$hasActiveCertificate || ($requiresSignatureImage && !$hasActiveSignature)): ?>
                                             <div class="flex justify-between w-full mt-2 flex-wrap gap-2 text-[11px] font-semibold">
                                                 <?php if (!$hasActiveCertificate): ?>
@@ -399,6 +405,8 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                         <?php
                                         if ($isDocumentExpired) {
                                             $disabledTitle = 'Dokumen telah melewati batas kedaluwarsa';
+                                        } elseif ($isInvalidSignatureOnly) {
+                                            $disabledTitle = 'Pilih mode TTD + QR atau QR Saja agar dokumen memiliki QR verifikasi';
                                         } elseif (!$requiresSignatureImage) {
                                             $disabledTitle = 'Aktifkan sertifikat sebelum menyetujui';
                                         } else {
@@ -452,6 +460,7 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                                     ];
                                 }, $data['signers']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         const qrUrl = <?= json_encode('/Tandain/certificate/qr/' . rawurlencode($document['id']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        const previewSignedAtLabel = <?= json_encode(formatTanggalIndo(time(), 'datetime'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
         const pdfContainer = document.getElementById('pdf-container');
         const pdfLoading = document.getElementById('pdf-loading');
@@ -544,28 +553,18 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                             const marker = document.createElement('div');
                             const qrOnly = signer.stampType === 'QR_ONLY';
                             const signatureOnly = signer.stampType === 'SIGNATURE_ONLY';
-                            const heightPx = 18 * pxPerMm;
-                            let widthPx = 58 * pxPerMm;
-
-                            if (qrOnly) {
-                                widthPx = 18 * pxPerMm;
-                            } else if (signatureOnly) {
-                                widthPx = 46 * pxPerMm;
-                            }
-
                             const slotWidthPx = Math.min(58 * pxPerMm, viewport.width);
                             const slotHeightPx = Math.min(18 * pxPerMm, viewport.height);
                             const slotLeft = Math.max(0, Math.min(Math.max(0, Math.min(1, signer.x)) * viewport.width, viewport.width - slotWidthPx));
                             const slotTop = Math.max(0, Math.min(Math.max(0, Math.min(1, signer.y)) * viewport.height, viewport.height - slotHeightPx));
-                            const clampedLeft = Math.max(0, Math.min(slotLeft + (slotWidthPx - widthPx) / 2, viewport.width - widthPx));
-                            const clampedTop = Math.max(0, Math.min(slotTop + (slotHeightPx - heightPx) / 2, viewport.height - heightPx));
+                            const captionFontPx = Math.max(5.5, 5.2 * (viewport.scale * 96 / 72));
+                            const captionLineHeightPx = 2.3 * pxPerMm;
 
-                            marker.className = 'absolute z-10 flex items-center overflow-hidden bg-transparent';
-                            marker.style.width = `${widthPx}px`;
-                            marker.style.height = `${heightPx}px`;
-                            marker.style.left = `${clampedLeft}px`;
-                            marker.style.top = `${clampedTop}px`;
-                            marker.style.gap = qrOnly || signatureOnly ? '0px' : `${2 * pxPerMm}px`;
+                            marker.className = 'absolute z-10 overflow-hidden bg-transparent';
+                            marker.style.width = `${slotWidthPx}px`;
+                            marker.style.height = `${slotHeightPx}px`;
+                            marker.style.left = `${slotLeft}px`;
+                            marker.style.top = `${slotTop}px`;
                             marker.title = `${signer.name} (Halaman ${pageNumber})`;
 
                             const previewWatermark = document.createElement('span');
@@ -590,142 +589,125 @@ $canSign = $canDecide && !$isDocumentExpired && $hasActiveCertificate && (!$requ
                             previewWatermark.style.pointerEvents = 'none';
                             marker.appendChild(previewWatermark);
 
-                            const makeIpbBox = (topText, bottomText, sigUrl, signerName, isFlex1) => {
-                                const box = document.createElement('div');
-                                box.style.display = 'flex';
-                                box.style.flexDirection = 'column';
-                                box.style.justifyContent = 'space-between';
-                                box.style.backgroundColor = 'transparent';
-                                box.style.boxSizing = 'border-box';
-                                box.style.height = '100%';
+                            const makeCaptionBlock = (lines, leftMm, topMm, widthMm, align) => {
+                                const wrap = document.createElement('div');
+                                wrap.style.position = 'absolute';
+                                wrap.style.left = `${leftMm * pxPerMm}px`;
+                                wrap.style.top = `${topMm * pxPerMm}px`;
+                                wrap.style.width = `${widthMm * pxPerMm}px`;
+                                wrap.style.fontFamily = 'Helvetica, Arial, sans-serif';
+                                wrap.style.fontSize = `${captionFontPx}px`;
+                                wrap.style.lineHeight = `${captionLineHeightPx}px`;
+                                wrap.style.color = 'rgb(71, 85, 105)';
+                                wrap.style.textAlign = align;
+                                wrap.style.overflow = 'hidden';
 
-                                if (isFlex1) {
-                                    box.style.flex = '1';
-                                    box.style.minWidth = '0';
-                                } else {
-                                    box.style.width = '100%';
-                                }
+                                lines.forEach((lineText) => {
+                                    const row = document.createElement('div');
+                                    row.textContent = lineText;
+                                    row.style.whiteSpace = 'nowrap';
+                                    row.style.overflow = 'hidden';
+                                    row.style.textOverflow = 'ellipsis';
+                                    wrap.appendChild(row);
+                                });
 
-                                const topRow = document.createElement('div');
-                                topRow.style.display = 'flex';
-                                topRow.style.alignItems = 'center';
-                                topRow.style.width = '100%';
-                                topRow.style.lineHeight = '1';
+                                return wrap;
+                            };
 
-                                const leftTopLine = document.createElement('span');
-                                leftTopLine.style.width = `${Math.max(4, Math.round(6 * scaleFactor))}px`;
-                                leftTopLine.style.height = '1px';
-                                leftTopLine.style.backgroundColor = '#000000';
-                                leftTopLine.style.flexShrink = '0';
+                            const makeDividerBar = (leftMm) => {
+                                const bar = document.createElement('span');
+                                bar.style.position = 'absolute';
+                                bar.style.left = `${leftMm * pxPerMm}px`;
+                                bar.style.top = `${1 * pxPerMm}px`;
+                                bar.style.width = `${Math.max(1.5, 0.6 * pxPerMm)}px`;
+                                bar.style.height = `${16 * pxPerMm}px`;
+                                bar.style.backgroundColor = 'rgb(0, 75, 135)';
 
-                                const topLabel = document.createElement('span');
-                                topLabel.textContent = topText;
-                                topLabel.style.fontSize = `${Math.max(6.5, Math.round(7.5 * scaleFactor))}px`;
-                                topLabel.style.fontFamily = 'monospace, sans-serif';
-                                topLabel.style.fontWeight = '500';
-                                topLabel.style.color = '#000000';
-                                topLabel.style.padding = '0 2px';
-                                topLabel.style.whiteSpace = 'nowrap';
-                                topLabel.style.flexShrink = '0';
+                                return bar;
+                            };
 
-                                const rightTopLine = document.createElement('span');
-                                rightTopLine.style.flex = '1';
-                                rightTopLine.style.height = '1px';
-                                rightTopLine.style.backgroundColor = '#000000';
+                            const makeSignatureArea = (leftMm, topMm, widthMm, heightMm) => {
+                                const area = document.createElement('div');
+                                area.style.position = 'absolute';
+                                area.style.left = `${leftMm * pxPerMm}px`;
+                                area.style.top = `${topMm * pxPerMm}px`;
+                                area.style.width = `${widthMm * pxPerMm}px`;
+                                area.style.height = `${heightMm * pxPerMm}px`;
+                                area.style.display = 'flex';
+                                area.style.alignItems = 'center';
+                                area.style.justifyContent = 'center';
+                                area.style.overflow = 'hidden';
 
-                                topRow.appendChild(leftTopLine);
-                                topRow.appendChild(topLabel);
-                                topRow.appendChild(rightTopLine);
-
-                                const midRow = document.createElement('div');
-                                midRow.style.flex = '1';
-                                midRow.style.display = 'flex';
-                                midRow.style.alignItems = 'center';
-                                midRow.style.justifyContent = 'center';
-                                midRow.style.borderLeft = '1px solid #000000';
-                                midRow.style.borderRight = '1px solid #000000';
-                                midRow.style.padding = '1px 3px';
-                                midRow.style.minHeight = '0';
-                                midRow.style.overflow = 'hidden';
-
-                                if (sigUrl) {
+                                if (signer.signatureUrl) {
                                     const img = document.createElement('img');
-                                    img.src = sigUrl;
-                                    img.alt = `Tanda tangan ${signerName}`;
-                                    img.style.maxHeight = '100%';
+                                    img.src = signer.signatureUrl;
+                                    img.alt = `Tanda tangan ${signer.name}`;
                                     img.style.maxWidth = '100%';
+                                    img.style.maxHeight = '100%';
                                     img.style.objectFit = 'contain';
-                                    midRow.appendChild(img);
+                                    area.appendChild(img);
                                 } else {
                                     const placeholder = document.createElement('span');
-                                    placeholder.textContent = signerName;
-                                    placeholder.style.fontSize = `${Math.max(7.5, Math.round(9.5 * scaleFactor))}px`;
+                                    placeholder.textContent = signer.name;
+                                    placeholder.style.fontSize = `${Math.max(7, 8.5 * scaleFactor)}px`;
                                     placeholder.style.fontWeight = '600';
                                     placeholder.style.color = '#475569';
-                                    placeholder.style.textAlign = 'center';
+                                    placeholder.style.whiteSpace = 'nowrap';
                                     placeholder.style.overflow = 'hidden';
                                     placeholder.style.textOverflow = 'ellipsis';
-                                    placeholder.style.whiteSpace = 'nowrap';
-                                    midRow.appendChild(placeholder);
+                                    area.appendChild(placeholder);
                                 }
 
-                                const botRow = document.createElement('div');
-                                botRow.style.display = 'flex';
-                                botRow.style.alignItems = 'center';
-                                botRow.style.width = '100%';
-                                botRow.style.lineHeight = '1';
-
-                                const leftBotLine = document.createElement('span');
-                                leftBotLine.style.width = `${Math.max(4, Math.round(6 * scaleFactor))}px`;
-                                botRow.appendChild(leftBotLine);
-                                leftBotLine.style.height = '1px';
-                                leftBotLine.style.backgroundColor = '#000000';
-                                leftBotLine.style.flexShrink = '0';
-
-                                const botLabel = document.createElement('span');
-                                botLabel.textContent = bottomText;
-                                botLabel.style.fontSize = `${Math.max(6, Math.round(7 * scaleFactor))}px`;
-                                botLabel.style.fontFamily = 'monospace, sans-serif';
-                                botLabel.style.color = '#475569';
-                                botLabel.style.padding = '0 2px';
-                                botLabel.style.whiteSpace = 'nowrap';
-                                botLabel.style.flexShrink = '0';
-                                botRow.appendChild(botLabel);
-
-                                const rightBotLine = document.createElement('span');
-                                rightBotLine.style.flex = '1';
-                                rightBotLine.style.height = '1px';
-                                rightBotLine.style.backgroundColor = '#000000';
-                                botRow.appendChild(rightBotLine);
-
-                                box.appendChild(topRow);
-                                box.appendChild(midRow);
-                                box.appendChild(botRow);
-
-                                return box;
+                                return area;
                             };
+
+                            const standardLines = [
+                                'Ditandatangani secara elektronik',
+                                `Tandain PNJ · ${previewSignedAtLabel}`
+                            ];
 
                             if (qrOnly) {
                                 const qrImage = document.createElement('img');
                                 qrImage.src = qrUrl;
                                 qrImage.alt = `Kode QR dokumen untuk ${signer.name}`;
-                                qrImage.className = 'h-full w-full object-contain';
+                                qrImage.style.position = 'absolute';
+                                qrImage.style.left = '0px';
+                                qrImage.style.top = '0px';
+                                qrImage.style.width = `${18 * pxPerMm}px`;
+                                qrImage.style.height = `${18 * pxPerMm}px`;
+                                qrImage.style.objectFit = 'contain';
+
                                 marker.appendChild(qrImage);
+                                marker.appendChild(makeDividerBar(20));
+                                marker.appendChild(makeCaptionBlock(
+                                    [
+                                        'Ditandatangani secara elektronik',
+                                        `Tandain PNJ · ${previewSignedAtLabel}`,
+                                        'Pindai QR untuk verifikasi'
+                                    ],
+                                    22,
+                                    5.5,
+                                    36,
+                                    'left'
+                                ));
                             } else if (signatureOnly) {
-                                const box = makeIpbBox('digitally signed', 'tandain.pnj.ac.id', signer.signatureUrl, signer.name, false);
-                                marker.appendChild(box);
+                                marker.appendChild(makeSignatureArea(6, 0, 46, 12.5));
+                                marker.appendChild(makeCaptionBlock(standardLines, 6, 13, 46, 'center'));
                             } else {
                                 const qrImage = document.createElement('img');
                                 qrImage.src = qrUrl;
                                 qrImage.alt = `Kode QR dokumen untuk ${signer.name}`;
+                                qrImage.style.position = 'absolute';
+                                qrImage.style.left = '0px';
+                                qrImage.style.top = `${1 * pxPerMm}px`;
                                 qrImage.style.width = `${16 * pxPerMm}px`;
                                 qrImage.style.height = `${16 * pxPerMm}px`;
                                 qrImage.style.objectFit = 'contain';
-                                qrImage.style.flexShrink = '0';
-                                marker.appendChild(qrImage);
 
-                                const box = makeIpbBox('digitally signed', 'tandain.pnj.ac.id', signer.signatureUrl, signer.name, true);
-                                marker.appendChild(box);
+                                marker.appendChild(qrImage);
+                                marker.appendChild(makeDividerBar(18));
+                                marker.appendChild(makeSignatureArea(20, 0, 38, 12));
+                                marker.appendChild(makeCaptionBlock(standardLines, 20, 12.6, 38, 'left'));
                             }
 
                             pageWrapper.appendChild(marker);

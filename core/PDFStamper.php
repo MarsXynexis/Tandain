@@ -7,17 +7,13 @@ use setasign\Fpdi\Tcpdf\Fpdi;
 class PDFStamper
 {
     // Seluruh dimensi stempel menggunakan satuan milimeter (mm) agar sinkron dengan FPDI/TCPDF.
-    // Slot referensi DUAL_WIDTH_MM x DUAL_HEIGHT_MM (58x18 mm) juga dipakai oleh frontend positioner.
-    private const QR_SIZE_MM = 18.0;
+    // Slot referensi SLOT_WIDTH_MM x SLOT_HEIGHT_MM (58x18 mm) juga dipakai oleh frontend positioner.
+    private const SLOT_WIDTH_MM = 58.0;
+    private const SLOT_HEIGHT_MM = 18.0;
+    private const QR_ONLY_SIZE_MM = 18.0;
     private const DUAL_QR_SIZE_MM = 16.0;
-    private const DUAL_GAP_MM = 2.0;
-    private const DUAL_BOX_WIDTH_MM = 40.0;
-    private const DUAL_WIDTH_MM = 58.0;
-    private const DUAL_HEIGHT_MM = 18.0;
-    private const SIGNATURE_WIDTH_MM = 46.0;
-    private const SIGNATURE_HEIGHT_MM = 18.0;
-    // Skala default viewer lama untuk konversi fallback koordinat piksel non-ternormalisasi.
-    private const VIEWER_SCALE = 1.3;
+    private const CAPTION_FONT_PT = 5.2;
+    private const CAPTION_LINE_HEIGHT_MM = 2.3;
 
     public static function describePdfException(Throwable $exception): string
     {
@@ -62,8 +58,8 @@ class PDFStamper
     public static function getReferenceSlotDimensionsMm(): array
     {
         return [
-            'width' => self::DUAL_WIDTH_MM,
-            'height' => self::DUAL_HEIGHT_MM,
+            'width' => self::SLOT_WIDTH_MM,
+            'height' => self::SLOT_HEIGHT_MM,
         ];
     }
 
@@ -103,7 +99,8 @@ class PDFStamper
         string $stampType,
         int $pageNumber,
         float $coordX,
-        float $coordY
+        float $coordY,
+        ?string $signedAt = null
     ): string {
         if (!is_file($sourcePdfPath) || !is_readable($sourcePdfPath)) {
             throw new RuntimeException('Berkas PDF sumber tidak tersedia atau tidak dapat dibaca.');
@@ -149,6 +146,7 @@ class PDFStamper
             bin2hex(random_bytes(4))
         );
         $outputPath = $outputDirectory . '/' . $fileName;
+        $formattedTime = formatTanggalIndo($signedAt !== null && trim($signedAt) !== '' ? $signedAt : date('c'), 'datetime');
 
         $pdf = new Fpdi();
         $pdf->setPrintHeader(false);
@@ -181,7 +179,8 @@ class PDFStamper
                         $coordX,
                         $coordY,
                         (float) $pageSize['width'],
-                        (float) $pageSize['height']
+                        (float) $pageSize['height'],
+                        $formattedTime
                     );
                 }
             }
@@ -211,113 +210,93 @@ class PDFStamper
         float $coordX,
         float $coordY,
         float $pageWidth,
-        float $pageHeight
+        float $pageHeight,
+        string $formattedTime
     ): void {
-        if ($stampType === 'DUAL_DISPLAY') {
-            $stampWidth = self::DUAL_WIDTH_MM;
-            $stampHeight = self::DUAL_HEIGHT_MM;
-        } elseif ($stampType === 'QR_ONLY') {
-            $stampWidth = self::QR_SIZE_MM;
-            $stampHeight = self::QR_SIZE_MM;
-        } else {
-            $stampWidth = self::SIGNATURE_WIDTH_MM;
-            $stampHeight = self::SIGNATURE_HEIGHT_MM;
-        }
-
-        if ($stampWidth > $pageWidth || $stampHeight > $pageHeight) {
+        if (self::SLOT_WIDTH_MM > $pageWidth || self::SLOT_HEIGHT_MM > $pageHeight) {
             throw new RuntimeException('Halaman PDF terlalu kecil untuk memuat stempel.');
         }
 
-        // Koordinat DB mengacu pada pojok kiri-atas slot referensi 58x18 mm.
-        // Tipe stempel yang lebih kecil dipusatkan di dalam slot tersebut lalu di-clamp agar tidak keluar halaman.
-        $slotWidth = min(self::DUAL_WIDTH_MM, $pageWidth);
-        $slotHeight = min(self::DUAL_HEIGHT_MM, $pageHeight);
-        $slotX = max(0.0, min(self::coordinateToMillimeters($coordX, $pageWidth), $pageWidth - $slotWidth));
-        $slotY = max(0.0, min(self::coordinateToMillimeters($coordY, $pageHeight), $pageHeight - $slotHeight));
-        $x = max(0.0, min($slotX + ($slotWidth - $stampWidth) / 2.0, $pageWidth - $stampWidth));
-        $y = max(0.0, min($slotY + ($slotHeight - $stampHeight) / 2.0, $pageHeight - $stampHeight));
+        // Koordinat DB mengacu pada pojok kiri-atas slot referensi 58x18 mm lalu di-clamp agar tidak keluar halaman.
+        $x = max(0.0, min(self::coordinateToMillimeters($coordX, $pageWidth), $pageWidth - self::SLOT_WIDTH_MM));
+        $y = max(0.0, min(self::coordinateToMillimeters($coordY, $pageHeight), $pageHeight - self::SLOT_HEIGHT_MM));
+
+        self::drawSignatureBlock(
+            $pdf,
+            $stampType,
+            $signaturePath,
+            $verificationUrl,
+            $formattedTime,
+            $x,
+            $y
+        );
+    }
+
+    private static function drawSignatureBlock(
+        Fpdi $pdf,
+        string $stampType,
+        string $signaturePath,
+        string $verificationUrl,
+        string $formattedTime,
+        float $x,
+        float $y
+    ): void {
+        $standardLines = [
+            'Ditandatangani secara elektronik',
+            'Tandain PNJ · ' . $formattedTime,
+        ];
 
         if ($stampType === 'QR_ONLY') {
-            self::drawQrCode($pdf, $verificationUrl, $x, $y, self::QR_SIZE_MM);
+            self::drawQrCode($pdf, $verificationUrl, $x, $y, self::QR_ONLY_SIZE_MM);
+
+            $pdf->SetDrawColor(0, 75, 135);
+            $pdf->SetLineWidth(0.6);
+            $pdf->Line($x + 20.0, $y + 1.0, $x + 20.0, $y + 17.0);
+
+            self::drawCaptionLines(
+                $pdf,
+                $x + 22.0,
+                $y + 5.5,
+                36.0,
+                [
+                    'Ditandatangani secara elektronik',
+                    'Tandain PNJ · ' . $formattedTime,
+                    'Pindai QR untuk verifikasi',
+                ],
+                'L'
+            );
         } elseif ($stampType === 'SIGNATURE_ONLY') {
-            self::drawIpbBox(
-                $pdf,
-                $signaturePath,
-                $x,
-                $y,
-                self::SIGNATURE_WIDTH_MM,
-                self::SIGNATURE_HEIGHT_MM
-            );
+            self::drawSignatureImage($pdf, $signaturePath, $x + 6.0, $y, 46.0, 12.5);
+            self::drawCaptionLines($pdf, $x + 6.0, $y + 13.0, 46.0, $standardLines, 'C');
         } else {
-            $qrY = $y + (self::DUAL_HEIGHT_MM - self::DUAL_QR_SIZE_MM) / 2.0;
+            self::drawQrCode($pdf, $verificationUrl, $x, $y + 1.0, self::DUAL_QR_SIZE_MM);
 
-            self::drawQrCode($pdf, $verificationUrl, $x, $qrY, self::DUAL_QR_SIZE_MM);
+            $pdf->SetDrawColor(0, 75, 135);
+            $pdf->SetLineWidth(0.6);
+            $pdf->Line($x + 18.0, $y + 1.0, $x + 18.0, $y + 17.0);
 
-            self::drawIpbBox(
-                $pdf,
-                $signaturePath,
-                $x + self::DUAL_QR_SIZE_MM + self::DUAL_GAP_MM,
-                $y,
-                self::DUAL_BOX_WIDTH_MM,
-                self::DUAL_HEIGHT_MM
-            );
+            self::drawSignatureImage($pdf, $signaturePath, $x + 20.0, $y, 38.0, 12.0);
+            self::drawCaptionLines($pdf, $x + 20.0, $y + 12.6, 38.0, $standardLines, 'L');
         }
     }
 
-    /**
-     * Menggambar bingkai tanda tangan bergaya broken-border dengan label atas/bawah yang memutus garis horizontal.
-     */
-    private static function drawIpbBox(
+    private static function drawCaptionLines(
         Fpdi $pdf,
-        string $signaturePath,
-        float $boxX,
-        float $boxY,
-        float $boxWidth,
-        float $boxHeight
+        float $x,
+        float $y,
+        float $width,
+        array $lines,
+        string $align
     ): void {
-        $topText = 'digitally signed';
-        $bottomText = 'tandain.pnj.ac.id';
-        $topLineY = $boxY + 1.4;
-        $botLineY = $boxY + $boxHeight - 1.4;
-        $leftSegment = 2.0;
-        $textPadding = 0.7;
-
-        $pdf->SetDrawColor(15, 23, 42);
-        $pdf->SetLineWidth(0.25);
-
-        $pdf->Line($boxX, $topLineY, $boxX, $botLineY);
-        $pdf->Line($boxX + $boxWidth, $topLineY, $boxX + $boxWidth, $botLineY);
-
-        $pdf->SetFont('courier', '', 6.0);
-        $pdf->SetTextColor(15, 23, 42);
-        $topTextWidth = $pdf->GetStringWidth($topText);
-        $topTextX = $boxX + $leftSegment + $textPadding;
-        $topRightStart = $topTextX + $topTextWidth + $textPadding;
-
-        $pdf->Line($boxX, $topLineY, $boxX + $leftSegment, $topLineY);
-        $pdf->Line($topRightStart, $topLineY, $boxX + $boxWidth, $topLineY);
-        $pdf->SetXY($topTextX, $topLineY - 1.3);
-        $pdf->Cell($topTextWidth, 2.6, $topText, 0, 0, 'L', false);
-
-        $pdf->SetFont('courier', '', 5.8);
+        $pdf->SetFont('helvetica', '', self::CAPTION_FONT_PT);
         $pdf->SetTextColor(71, 85, 105);
-        $botTextWidth = $pdf->GetStringWidth($bottomText);
-        $botTextX = $boxX + $leftSegment + $textPadding;
-        $botRightStart = $botTextX + $botTextWidth + $textPadding;
 
-        $pdf->Line($boxX, $botLineY, $boxX + $leftSegment, $botLineY);
-        $pdf->Line($botRightStart, $botLineY, $boxX + $boxWidth, $botLineY);
-        $pdf->SetXY($botTextX, $botLineY - 1.3);
-        $pdf->Cell($botTextWidth, 2.6, $bottomText, 0, 0, 'L', false);
+        foreach ($lines as $index => $line) {
+            $pdf->SetXY($x, $y + ($index * self::CAPTION_LINE_HEIGHT_MM));
+            $pdf->Cell($width, self::CAPTION_LINE_HEIGHT_MM, $line, 0, 0, $align);
+        }
 
-        self::drawSignatureImage(
-            $pdf,
-            $signaturePath,
-            $boxX + 1.5,
-            $topLineY + 1.4,
-            $boxWidth - 3.0,
-            ($botLineY - $topLineY) - 2.8
-        );
+        $pdf->SetTextColor(0, 0, 0);
     }
 
     private static function drawQrCode(Fpdi $pdf, string $url, float $x, float $y, float $size): void
@@ -357,14 +336,7 @@ class PDFStamper
 
     private static function coordinateToMillimeters(float $coordinate, float $pageDimension): float
     {
-        // Nilai <= 1.0 adalah rasio ternormalisasi (0..1) terhadap dimensi halaman; > 1.0 adalah fallback piksel viewer lama.
-        if ($coordinate <= 1.0) {
-            $millimeters = $coordinate * $pageDimension;
-        } else {
-            $millimeters = $coordinate * 25.4 / (96.0 * self::VIEWER_SCALE);
-        }
-
-        return $millimeters;
+        return $coordinate * $pageDimension;
     }
 
     private static function verificationUrl(string $documentId): string

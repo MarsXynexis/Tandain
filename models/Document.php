@@ -340,9 +340,12 @@ class Document
      */
     public function getNextDocumentSequence()
     {
-        $sql = "SELECT document_number FROM " . $this->table . " WHERE document_number IS NOT NULL";
+        $currentYear = (int) date('Y');
+        $sql = "SELECT document_number FROM " . $this->table . " WHERE document_number IS NOT NULL AND EXTRACT(YEAR FROM created_at) = :year";
 
         $this->db->query($sql);
+        $this->db->bind('year', $currentYear);
+
         $rows = $this->db->resultSet();
         $maxSeq = 0;
 
@@ -883,90 +886,6 @@ class Document
         }
 
         return $result;
-    }
-
-    public function saveDraftSignerPositions($documentId, $positions)
-    {
-        $saved = false;
-
-        if (isValidUuid($documentId) && is_array($positions) && count($positions) > 0) {
-            $pdo = $this->db->getConnection();
-
-            try {
-                $pdo->beginTransaction();
-
-                $docQuery = $pdo->prepare(
-                    "SELECT id, original_file_path, status
-                     FROM " . $this->table . "
-                     WHERE id = ?
-                     FOR UPDATE"
-                );
-                $docQuery->execute([$documentId]);
-                $doc = $docQuery->fetch(PDO::FETCH_ASSOC);
-
-                if (!$doc || ($doc['status'] ?? '') !== 'DRAFT') {
-                    throw new DomainException('Dokumen tidak berstatus draf.');
-                }
-
-                $relativePdfPath = ltrim((string) ($doc['original_file_path'] ?? ''), '/');
-
-                if (!preg_match('/\Auploads\/(?:documents|signed)\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePdfPath)) {
-                    throw new DomainException('Berkas PDF dokumen tidak valid.');
-                }
-
-                $pageSizes = PDFStamper::getPageSizes($relativePdfPath);
-
-                if (count($pageSizes) < 1) {
-                    throw new DomainException('Berkas PDF dokumen tidak valid.');
-                }
-
-                $expectedSignersQuery = $pdo->prepare(
-                    "SELECT signer_id
-                     FROM document_signers
-                     WHERE document_id = ?
-                     FOR UPDATE"
-                );
-                $expectedSignersQuery->execute([$documentId]);
-                $expectedSignerIds = $expectedSignersQuery->fetchAll(PDO::FETCH_COLUMN);
-
-                if (count($expectedSignerIds) === 0 || count($positions) > count($expectedSignerIds)) {
-                    throw new DomainException('Daftar penandatangan draf tidak valid.');
-                }
-
-                $expectedLookup = array_flip($expectedSignerIds);
-                $validatedPositions = $this->validatePositionEntries($positions, $expectedLookup, $pageSizes);
-
-                $updatePos = $pdo->prepare(
-                    "UPDATE document_signers
-                     SET page_number = ?, coord_x = ?, coord_y = ?
-                     WHERE document_id = ? AND signer_id = ?"
-                );
-
-                foreach ($validatedPositions as $p) {
-                    $updatePos->execute([$p['page'], $p['x'], $p['y'], $documentId, $p['signer_id']]);
-
-                    if ($updatePos->rowCount() !== 1) {
-                        throw new DomainException('Gagal memperbarui posisi draf.');
-                    }
-                }
-
-                $pdo->commit();
-
-                $saved = true;
-            } catch (DomainException $exception) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-            } catch (Throwable $exception) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-
-                error_log('Document::saveDraftSignerPositions failed for ' . $documentId . ': ' . $exception->getMessage());
-            }
-        }
-
-        return $saved;
     }
 
     /**

@@ -35,7 +35,7 @@ class DocumentController extends Controller
             $data['active_menu'] = 'apply';
             $data['user'] = $currentUser ? $currentUser : $_SESSION['user'];
             $data['can_sign'] = !empty($userModel->getAssignableSignersByIds([$_SESSION['user']['id']]));
-            $data['templates'] = $templateModel->getActiveTemplates();
+            $data['templates'] = $templateModel->attachSignatureSlotDetails($templateModel->getActiveTemplates(), $userModel);
             $data['next_doc_seq'] = $documentModel->getNextDocumentSequence();
             $data['csrf_token'] = $this->getCsrfToken();
 
@@ -59,6 +59,7 @@ class DocumentController extends Controller
         $template = null;
         $templateSchema = [];
         $templateFields = [];
+        $templateMappedPositions = [];
         $finalTitle = $title;
 
         if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -78,6 +79,9 @@ class DocumentController extends Controller
                 $errorMessage = 'Judul dokumen maksimal terdiri dari 255 karakter.';
             }
         } else {
+            $isTriage = false;
+            $sequential = true;
+
             $templateModel = $this->model('DocumentTemplate');
             $templateCheck = $this->validateTemplateSubmission($templateModel);
 
@@ -101,10 +105,21 @@ class DocumentController extends Controller
                 } elseif (mb_strlen($finalTitle) > 255) {
                     $errorMessage = 'Judul dokumen maksimal terdiri dari 255 karakter.';
                 }
+
+                if ($errorMessage === '') {
+                    $resolvedPlan = $this->resolveTemplateSignersAndPositions($template, $this->model('User'));
+
+                    if ($resolvedPlan['error'] !== '') {
+                        $errorMessage = $resolvedPlan['error'];
+                    } else {
+                        $signerIds = $resolvedPlan['signer_ids'];
+                        $templateMappedPositions = $resolvedPlan['positions'];
+                    }
+                }
             }
         }
 
-        if ($errorMessage === '' && !$isTriage) {
+        if ($errorMessage === '' && $submissionMode === 'upload' && !$isTriage) {
             if (!$signerIds) {
                 $errorMessage = 'Pilih minimal satu penandatangan.';
             } elseif (count($this->model('User')->getAssignableSignersByIds($signerIds)) !== count($signerIds)) {
@@ -178,41 +193,29 @@ class DocumentController extends Controller
                     if ($submissionMode === 'template') {
                         $nextSeqForRetry = $documentModel->getNextDocumentSequence();
                     }
-                } else {
-                    if ($submissionMode === 'template' && $template) {
+                } elseif ($submissionMode === 'template' && $template) {
+                    $positionResult = $documentModel->updateSignerPositions($docId, $templateMappedPositions, $userId, 'DRAFT');
+
+                    if (!$positionResult['ok']) {
+                        $documentModel->deleteDraft($docId, $userId);
+                        @unlink($dir . $filename);
+
+                        $errorMessage = $positionResult['message'];
+                        $nextSeqForRetry = $documentModel->getNextDocumentSequence();
+                    } else {
                         $auditModel = $this->model('DocumentAuditLog');
                         $auditNotes = $this->buildTemplateAuditNotes($template, $templateSchema, $templateFields);
 
                         $auditModel->createLog($docId, $userId, 'DOCUMENT_CREATED_FROM_TEMPLATE', $auditNotes);
+
+                        $redirectUrl = $this->resolvePostPositionRedirect($this->model('DocumentSigner'), $docId, $userId);
                     }
+                } elseif ($isTriage) {
+                    $this->setFlash('success', 'Dokumen berhasil diajukan dan masuk antrean disposisi.');
 
-                    if ($isTriage) {
-                        $this->setFlash('success', 'Dokumen berhasil diajukan dan masuk antrean disposisi.');
-
-                        $redirectUrl = '/Tandain/document';
-                    } elseif ($submissionMode === 'template') {
-                        // Jika seluruh slot {{kolom_ttd_n}} terpetakan ke jumlah penandatangan, langsung aktifkan dokumen tanpa lewat halaman atur posisi manual.
-                        $autoPositions = json_decode((string) ($_POST['auto_positions'] ?? '[]'), true);
-                        $autoCount = is_array($autoPositions) ? count($autoPositions) : 0;
-
-                        if ($autoCount > 0 && $autoCount === count($signerIds)) {
-                            $autoResult = $documentModel->updateSignerPositions($docId, $autoPositions, $userId, 'DRAFT');
-
-                            if ($autoResult['ok']) {
-                                $redirectUrl = $this->resolvePostPositionRedirect($this->model('DocumentSigner'), $docId, $userId);
-                            } else {
-                                $redirectUrl = '/Tandain/document/position/' . $docId;
-                            }
-                        } elseif ($autoCount > 0 && $autoCount < count($signerIds)) {
-                            $documentModel->saveDraftSignerPositions($docId, $autoPositions);
-
-                            $redirectUrl = '/Tandain/document/position/' . $docId;
-                        } else {
-                            $redirectUrl = '/Tandain/document/position/' . $docId;
-                        }
-                    } else {
-                        $redirectUrl = '/Tandain/document/position/' . $docId;
-                    }
+                    $redirectUrl = '/Tandain/document';
+                } else {
+                    $redirectUrl = '/Tandain/document/position/' . $docId;
                 }
             }
         }
@@ -286,6 +289,142 @@ class DocumentController extends Controller
         }
 
         return $redirectUrl;
+    }
+
+    private function resolveTemplateSignersAndPositions(array $template, $userModel)
+    {
+        $result = [
+            'error' => '',
+            'signer_ids' => [],
+            'positions' => [],
+        ];
+
+        $decodedSlots = is_string($template['signature_slots'] ?? null)
+            ? json_decode($template['signature_slots'], true)
+            : ($template['signature_slots'] ?? []);
+
+        if (!is_array($decodedSlots) || count($decodedSlots) === 0) {
+            $result['error'] = 'Template ini perlu diperbarui Admin TU.';
+        } else {
+            $requesterRaw = (string) ($_POST['requester_signers_json'] ?? '{}');
+            $requesterMap = json_decode($requesterRaw, true);
+
+            if (!is_array($requesterMap)) {
+                $requesterMap = [];
+            }
+
+            $positionsRaw = (string) ($_POST['slot_positions_json'] ?? '[]');
+            $rawPositions = json_decode($positionsRaw, true);
+
+            $fixedIds = [];
+            $requesterIds = [];
+            $resolvedIds = [];
+            $error = '';
+
+            foreach ($decodedSlots as $index => $slot) {
+                $slotNum = (int) ($slot['slot'] ?? ($index + 1));
+                $slotLabel = trim((string) ($slot['label'] ?? ('Slot TTD ' . $slotNum)));
+                $mode = strtoupper(trim((string) ($slot['mode'] ?? 'REQUESTER')));
+
+                if ($error === '') {
+                    if ($slotNum !== ($index + 1)) {
+                        $error = 'Template ini perlu diperbarui Admin TU.';
+                    } elseif ($mode === 'FIXED') {
+                        $fixedId = trim((string) ($slot['signer_id'] ?? ''));
+
+                        if (!isValidUuid($fixedId)) {
+                            $error = 'Template ini perlu diperbarui Admin TU.';
+                        } else {
+                            $fixedIds[] = $fixedId;
+                            $resolvedIds[] = $fixedId;
+                        }
+                    } elseif ($mode === 'REQUESTER') {
+                        $picked = trim((string) ($requesterMap[(string) $slotNum] ?? ''));
+                        $allowSelf = ($slot['allow_self'] ?? false) === true;
+                        $currentUserId = (string) ($_SESSION['user']['id'] ?? '');
+
+                        if (!isValidUuid($picked)) {
+                            $error = 'Pilih penandatangan untuk ' . $slotLabel . '.';
+                        } elseif (!$allowSelf && $currentUserId !== '' && strcasecmp($picked, $currentUserId) === 0) {
+                            $error = 'Anda tidak dapat mengisi slot ' . $slotLabel . ' dengan akun sendiri.';
+                        } else {
+                            $requesterIds[] = $picked;
+                            $resolvedIds[] = $picked;
+                        }
+                    } else {
+                        $error = 'Template ini perlu diperbarui Admin TU.';
+                    }
+                }
+            }
+
+            if ($error === '' && !empty($fixedIds)) {
+                $uniqueFixedIds = array_values(array_unique($fixedIds));
+
+                if (count($uniqueFixedIds) !== count($fixedIds)) {
+                    $error = 'Template ini perlu diperbarui Admin TU.';
+                } elseif (count($userModel->getAssignableSignersByIds($uniqueFixedIds)) !== count($uniqueFixedIds)) {
+                    $error = 'Template ini perlu diperbarui Admin TU.';
+                }
+            }
+
+            if ($error === '' && count(array_unique($resolvedIds)) !== count($resolvedIds)) {
+                $error = 'Penandatangan pada setiap slot harus berbeda.';
+            }
+
+            if ($error === '' && !empty($requesterIds)) {
+                $uniqueRequesterIds = array_values(array_unique($requesterIds));
+
+                if (count($userModel->getAssignableSignersByIds($uniqueRequesterIds)) !== count($uniqueRequesterIds)) {
+                    $error = 'Pilih akun civitas aktif yang memiliki sertifikat TTE dan bukan Admin TU.';
+                }
+            }
+
+            $mappedPositions = [];
+
+            if ($error === '') {
+                if (!is_array($rawPositions) || count($rawPositions) !== count($decodedSlots)) {
+                    $error = 'Posisi kotak tanda tangan pada template tidak sesuai. Silakan muat ulang dan coba lagi.';
+                } else {
+                    $positionsBySlot = [];
+
+                    foreach ($rawPositions as $pos) {
+                        $posSlot = is_array($pos) ? (int) ($pos['slot'] ?? 0) : 0;
+
+                        if ($posSlot < 1 || $posSlot > count($decodedSlots) || isset($positionsBySlot[$posSlot])) {
+                            $error = 'Posisi kotak tanda tangan pada template tidak valid.';
+                            break;
+                        }
+
+                        $positionsBySlot[$posSlot] = [
+                            'signer_id' => $resolvedIds[$posSlot - 1],
+                            'page' => $pos['page'] ?? 0,
+                            'x' => $pos['x'] ?? -1,
+                            'y' => $pos['y'] ?? -1,
+                        ];
+                    }
+
+                    if ($error === '') {
+                        for ($n = 1; $n <= count($decodedSlots); $n++) {
+                            if (!isset($positionsBySlot[$n])) {
+                                $error = 'Posisi kotak TTD ' . $n . ' tidak ditemukan pada berkas surat.';
+                                break;
+                            }
+
+                            $mappedPositions[] = $positionsBySlot[$n];
+                        }
+                    }
+                }
+            }
+
+            if ($error !== '') {
+                $result['error'] = $error;
+            } else {
+                $result['signer_ids'] = $resolvedIds;
+                $result['positions'] = $mappedPositions;
+            }
+        }
+
+        return $result;
     }
 
     private function validateTemplateSubmission($templateModel)
@@ -503,19 +642,23 @@ class DocumentController extends Controller
         $this->authCheck();
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($id)) {
-            $documentModel = $this->model('Document');
-            $deletedFilePath = $documentModel->deleteDraft($id, $_SESSION['user']['id']);
-
-            if ($deletedFilePath !== false) {
-                $relativePath = ltrim((string) $deletedFilePath, '/');
-
-                if (preg_match('/\Auploads\/documents\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePath) && is_file($relativePath)) {
-                    @unlink($relativePath);
-                }
-
-                $this->setFlash('success', 'Draf dokumen berhasil dihapus.');
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.');
             } else {
-                $this->setFlash('error', 'Draf dokumen tidak ditemukan atau tidak dapat dihapus.');
+                $documentModel = $this->model('Document');
+                $deletedFilePath = $documentModel->deleteDraft($id, $_SESSION['user']['id']);
+
+                if ($deletedFilePath !== false) {
+                    $relativePath = ltrim((string) $deletedFilePath, '/');
+
+                    if (preg_match('/\Auploads\/documents\/[A-Za-z0-9._-]+\.pdf\z/i', $relativePath) && is_file($relativePath)) {
+                        @unlink($relativePath);
+                    }
+
+                    $this->setFlash('success', 'Draf dokumen berhasil dihapus.');
+                } else {
+                    $this->setFlash('error', 'Draf dokumen tidak ditemukan atau tidak dapat dihapus.');
+                }
             }
         }
 
@@ -637,12 +780,5 @@ class DocumentController extends Controller
         }
 
         $this->redirect($redirectUrl);
-    }
-
-    public function signed()
-    {
-        $this->authCheck();
-
-        $this->redirect('/Tandain/inbox');
     }
 }

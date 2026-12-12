@@ -62,23 +62,6 @@ class DocumentTemplate
         return $template;
     }
 
-    public function getTemplateByCode($code)
-    {
-        $template = false;
-        $cleanCode = strtoupper(trim((string) $code));
-
-        if ($cleanCode !== '') {
-            $sql = "SELECT t.*, u.full_name AS creator_name FROM " . $this->table . " t LEFT JOIN users u ON u.id = t.created_by WHERE UPPER(t.template_code) = :template_code LIMIT 1";
-
-            $this->db->query($sql);
-            $this->db->bind('template_code', $cleanCode);
-
-            $template = $this->db->single();
-        }
-
-        return $template;
-    }
-
     public function isCodeExists($code, $excludeId = null)
     {
         $exists = false;
@@ -115,10 +98,14 @@ class DocumentTemplate
             ? $data['placeholders_schema']
             : json_encode($data['placeholders_schema'] ?? [], JSON_UNESCAPED_UNICODE);
 
+        $slotsJson = is_string($data['signature_slots'] ?? null)
+            ? $data['signature_slots']
+            : json_encode($data['signature_slots'] ?? [], JSON_UNESCAPED_UNICODE);
+
         $isActive = !empty($data['is_active']) ? 'true' : 'false';
 
         try {
-            $sql = "INSERT INTO " . $this->table . " (created_by, template_code, title, description, html_content, placeholders_schema, is_active) VALUES (:created_by, :template_code, :title, :description, :html_content, CAST(:placeholders_schema AS JSONB), :is_active) RETURNING id";
+            $sql = "INSERT INTO " . $this->table . " (created_by, template_code, title, description, html_content, placeholders_schema, signature_slots, is_active) VALUES (:created_by, :template_code, :title, :description, :html_content, CAST(:placeholders_schema AS JSONB), CAST(:signature_slots AS JSONB), :is_active) RETURNING id";
 
             $this->db->query($sql);
             $this->db->bind('created_by', $data['created_by']);
@@ -127,6 +114,7 @@ class DocumentTemplate
             $this->db->bind('description', $data['description'] ?? '');
             $this->db->bind('html_content', $data['html_content']);
             $this->db->bind('placeholders_schema', $schemaJson);
+            $this->db->bind('signature_slots', $slotsJson);
             $this->db->bind('is_active', $isActive);
 
             $row = $this->db->single();
@@ -149,10 +137,14 @@ class DocumentTemplate
                 ? $data['placeholders_schema']
                 : json_encode($data['placeholders_schema'] ?? [], JSON_UNESCAPED_UNICODE);
 
+            $slotsJson = is_string($data['signature_slots'] ?? null)
+                ? $data['signature_slots']
+                : json_encode($data['signature_slots'] ?? [], JSON_UNESCAPED_UNICODE);
+
             $isActive = !empty($data['is_active']) ? 'true' : 'false';
 
             try {
-                $sql = "UPDATE " . $this->table . " SET template_code = :template_code, title = :title, description = :description, html_content = :html_content, placeholders_schema = CAST(:placeholders_schema AS JSONB), is_active = :is_active, updated_at = CURRENT_TIMESTAMP WHERE id = :id";
+                $sql = "UPDATE " . $this->table . " SET template_code = :template_code, title = :title, description = :description, html_content = :html_content, placeholders_schema = CAST(:placeholders_schema AS JSONB), signature_slots = CAST(:signature_slots AS JSONB), is_active = :is_active, updated_at = CURRENT_TIMESTAMP WHERE id = :id";
 
                 $this->db->query($sql);
                 $this->db->bind('id', $id);
@@ -161,6 +153,7 @@ class DocumentTemplate
                 $this->db->bind('description', $data['description'] ?? '');
                 $this->db->bind('html_content', $data['html_content']);
                 $this->db->bind('placeholders_schema', $schemaJson);
+                $this->db->bind('signature_slots', $slotsJson);
                 $this->db->bind('is_active', $isActive);
 
                 $executed = $this->db->execute();
@@ -229,5 +222,91 @@ class DocumentTemplate
         $this->db->query($sql);
 
         return $this->db->single();
+    }
+
+    public function attachSignatureSlotDetails(array $templates, $userModel)
+    {
+        $allFixedIds = [];
+
+        foreach ($templates as $tpl) {
+            $decoded = is_string($tpl['signature_slots'] ?? null)
+                ? json_decode($tpl['signature_slots'], true)
+                : ($tpl['signature_slots'] ?? []);
+
+            if (is_array($decoded)) {
+                foreach ($decoded as $slot) {
+                    if (($slot['mode'] ?? '') === 'FIXED' && !empty($slot['signer_id']) && isValidUuid($slot['signer_id'])) {
+                        $allFixedIds[] = $slot['signer_id'];
+                    }
+                }
+            }
+        }
+
+        $profiles = !empty($allFixedIds) ? $userModel->getSignerProfilesByIds($allFixedIds) : [];
+        $enrichedTemplates = [];
+
+        foreach ($templates as $tpl) {
+            $decoded = is_string($tpl['signature_slots'] ?? null)
+                ? json_decode($tpl['signature_slots'], true)
+                : ($tpl['signature_slots'] ?? []);
+
+            $slots = is_array($decoded) ? $decoded : [];
+            $enrichedSlots = [];
+            $needsUpdate = count($slots) === 0;
+
+            foreach ($slots as $index => $slot) {
+                $slotNum = (int) ($slot['slot'] ?? ($index + 1));
+                $mode = ($slot['mode'] ?? 'REQUESTER') === 'FIXED' ? 'FIXED' : 'REQUESTER';
+                $signerId = ($mode === 'FIXED' && !empty($slot['signer_id'])) ? (string) $slot['signer_id'] : null;
+                $signerData = null;
+
+                if ($mode === 'FIXED') {
+                    if ($signerId !== null && isset($profiles[$signerId])) {
+                        $profile = $profiles[$signerId];
+                        $isAssignable = !empty($profile['is_assignable']);
+
+                        if (!$isAssignable) {
+                            $needsUpdate = true;
+                        }
+
+                        $signerData = [
+                            'id' => $profile['id'],
+                            'full_name' => $profile['full_name'],
+                            'identity_number' => $profile['identity_number'],
+                            'email' => $profile['email'],
+                            'position' => $profile['position'] ?? '',
+                            'study_program' => $profile['study_program'] ?? '',
+                            'role_display_name' => $profile['role_display_name'] ?? '',
+                            'is_assignable' => $isAssignable,
+                        ];
+                    } else {
+                        $needsUpdate = true;
+                    }
+                }
+
+                $hasPosition = isset($slot['x'], $slot['y_offset'])
+                    && is_numeric($slot['x'])
+                    && is_numeric($slot['y_offset']);
+                $slotX = $hasPosition ? round((float) $slot['x'], 6) : null;
+                $slotYOffset = $hasPosition ? round((float) $slot['y_offset'], 2) : null;
+
+                $enrichedSlots[] = [
+                    'slot' => $slotNum,
+                    'label' => trim((string) ($slot['label'] ?? '')),
+                    'mode' => $mode,
+                    'signer_id' => $signerId,
+                    'allow_self' => $mode === 'REQUESTER' && (($slot['allow_self'] ?? false) === true),
+                    'x' => $slotX,
+                    'y_offset' => $slotYOffset,
+                    'signer' => $signerData,
+                ];
+            }
+
+            $tpl['signature_slots_enriched'] = $enrichedSlots;
+            $tpl['needs_update'] = $needsUpdate;
+            $enrichedTemplates[] = $tpl;
+        }
+
+        return $enrichedTemplates;
     }
 }

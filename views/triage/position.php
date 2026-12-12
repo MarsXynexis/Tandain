@@ -35,6 +35,10 @@
             <button id="pdf-zoom-in" type="button" class="flex items-center gap-2 bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Perbesar PDF">
               <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">zoom_in</span>
             </button>
+
+            <button id="pdf-zoom-reset" type="button" class="flex items-center bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant font-label-sm text-[11px] font-semibold text-primary hover:bg-surface-container transition-colors disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Reset zoom ke 100%">
+              Reset
+            </button>
           </div>
         </div>
 

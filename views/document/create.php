@@ -20,7 +20,9 @@ foreach ($templates ?? [] as $tpl) {
         'title' => $tpl['title'] ?? '',
         'description' => $tpl['description'] ?? '',
         'html_content' => $tpl['html_content'] ?? '',
-        'placeholders_schema' => $decodedSchema
+        'placeholders_schema' => $decodedSchema,
+        'signature_slots' => is_array($tpl['signature_slots_enriched'] ?? null) ? $tpl['signature_slots_enriched'] : [],
+        'needs_update' => !empty($tpl['needs_update'])
     ];
 }
 
@@ -107,10 +109,21 @@ $requesterEmail = $user['email'] ?? '-';
 
         <div class="hidden" id="tab-template-content">
 
-          <?php if (count($templateList) === 0): ?>
+          <?php
+          $firstUsableTemplateId = '';
+
+          foreach ($templateList as $tplItem) {
+              if (empty($tplItem['needs_update'])) {
+                  $firstUsableTemplateId = $tplItem['id'];
+                  break;
+              }
+          }
+          ?>
+
+          <?php if (count($templateList) === 0 || $firstUsableTemplateId === ''): ?>
             <div class="p-6 rounded-lg border border-outline-variant bg-surface-container-low text-center">
               <span class="material-symbols-outlined text-[32px] text-on-surface-variant mb-2">article</span>
-              <p class="font-label-lg text-label-lg text-primary font-semibold">Belum Ada Template Surat Aktif</p>
+              <p class="font-label-lg text-label-lg text-primary font-semibold">Belum Ada Template Surat Siap Digunakan</p>
               <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Hubungi Administrator Tata Usaha atau gunakan tab Unggah Berkas PDF.</p>
             </div>
           <?php else: ?>
@@ -125,9 +138,10 @@ $requesterEmail = $user['email'] ?? '-';
 
                   <div class="relative">
                     <select class="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-2 focus:ring-secondary/20 outline-none transition appearance-none cursor-pointer" id="template-select" name="template_id" disabled>
-                      <?php foreach ($templateList as $index => $tpl): ?>
-                        <option value="<?= htmlspecialchars($tpl['id']) ?>" <?= $index === 0 ? 'selected' : '' ?>>
-                          <?= htmlspecialchars($tpl['title']) ?> (<?= htmlspecialchars($tpl['template_code']) ?>)
+                      <?php foreach ($templateList as $tpl): ?>
+                        <?php $isDisabledTpl = !empty($tpl['needs_update']); ?>
+                        <option value="<?= htmlspecialchars($tpl['id']) ?>" <?= (!$isDisabledTpl && $tpl['id'] === $firstUsableTemplateId) ? 'selected' : '' ?> <?= $isDisabledTpl ? 'disabled' : '' ?>>
+                          <?= htmlspecialchars($tpl['title']) ?> (<?= htmlspecialchars($tpl['template_code']) ?>)<?= $isDisabledTpl ? ' — Perlu diperbarui Admin TU' : '' ?>
                         </option>
                       <?php endforeach; ?>
                     </select>
@@ -162,6 +176,18 @@ $requesterEmail = $user['email'] ?? '-';
                 </div>
 
                 <div class="space-y-4" id="dynamic-template-fields"></div>
+
+                <div class="pt-3 border-t border-outline-variant/60 space-y-3" id="template-signers-section">
+                  <div>
+                    <div class="flex items-center gap-1.5 mb-1">
+                      <span class="material-symbols-outlined text-[#004B87] text-[18px]">draw</span>
+                      <h3 class="font-label-md text-xs font-bold text-primary uppercase tracking-wider">Penandatangan Surat</h3>
+                    </div>
+                    <p class="font-body-sm text-xs text-on-surface-variant">Urutan tanda tangan berjalan otomatis sesuai slot yang ditetapkan pada template.</p>
+                  </div>
+
+                  <div class="space-y-3" id="template-signers-container"></div>
+                </div>
 
                 <div class="pt-3 border-t border-outline-variant/60 space-y-4">
                   <div>
@@ -357,6 +383,7 @@ $requesterEmail = $user['email'] ?? '-';
     const addSelfBtn = document.getElementById('add-self-btn');
 
 
+    const sectionSignersBlock = document.getElementById('section-signers');
     const triageCheck = document.getElementById('tu-triage-check');
     const signerSection = document.getElementById('signers-flow-container');
     const sequentialCheck = document.getElementById('sequential-check');
@@ -376,6 +403,7 @@ $requesterEmail = $user['email'] ?? '-';
     const templateCodeLabel = document.getElementById('template-code-label');
     const templateDescriptionText = document.getElementById('template-description-text');
     const dynamicFieldsContainer = document.getElementById('dynamic-template-fields');
+    const templateSignersContainer = document.getElementById('template-signers-container');
     const templateDocTitle = document.getElementById('template-doc-title');
     const tplExpires = document.getElementById('template-expires-at');
     const previewViewport = document.getElementById('template-preview-viewport');
@@ -388,6 +416,7 @@ $requesterEmail = $user['email'] ?? '-';
 
     let userTouchedRouting = false;
     let isSubmitting = false;
+    let selectedRequesterSigners = {};
 
     function showError(msg) {
       showNotice(clientError, msg);
@@ -451,6 +480,18 @@ $requesterEmail = $user['email'] ?? '-';
       }
     }
 
+    function updateSubmitButtonLabel() {
+      if (submitBtnText && !isSubmitting) {
+        if (submissionMode.value === 'template') {
+          submitBtnText.textContent = 'Ajukan Dokumen';
+        } else {
+          submitBtnText.textContent = triageCheck.checked
+            ? 'Kirim ke Disposisi TU'
+            : 'Lanjut ke Atur Posisi TTE';
+        }
+      }
+    }
+
     function updateTriageState() {
       const on = triageCheck.checked;
 
@@ -465,6 +506,7 @@ $requesterEmail = $user['email'] ?? '-';
       }
 
       renumberSigners();
+      updateSubmitButtonLabel();
     }
 
     function getSelectedTemplate() {
@@ -472,7 +514,13 @@ $requesterEmail = $user['email'] ?? '-';
 
       if (templateSelect && TEMPLATES.length > 0) {
         const targetId = templateSelect.value;
-        selected = TEMPLATES.find((tpl) => tpl.id === targetId) || TEMPLATES[0];
+        const candidate = TEMPLATES.find((tpl) => tpl.id === targetId && !tpl.needs_update);
+
+        if (candidate) {
+          selected = candidate;
+        } else {
+          selected = TEMPLATES.find((tpl) => !tpl.needs_update) || null;
+        }
       }
 
       return selected;
@@ -545,6 +593,10 @@ $requesterEmail = $user['email'] ?? '-';
 
     function updatePreviewScale() {
       if (previewViewport && previewStage && previewScaleBox && previewSheet && !tabTemplateContent.classList.contains('hidden')) {
+        if (window.PnjLetterRenderer && typeof window.PnjLetterRenderer.repositionOverlaySlots === 'function') {
+          window.PnjLetterRenderer.repositionOverlaySlots(previewSheet);
+        }
+
         const viewportStyles = window.getComputedStyle(previewViewport);
         const padX = (parseFloat(viewportStyles.paddingLeft) || 0) + (parseFloat(viewportStyles.paddingRight) || 0);
         const padY = (parseFloat(viewportStyles.paddingTop) || 0) + (parseFloat(viewportStyles.paddingBottom) || 0);
@@ -564,13 +616,445 @@ $requesterEmail = $user['email'] ?? '-';
       }
     }
 
+    function formatTemplateSignerAffiliation(person) {
+      let text = '';
+
+      if (person) {
+        const pos = typeof person.position === 'string' ? person.position.trim() : '';
+        const prodi = typeof person.study_program === 'string' ? person.study_program.trim() : '';
+
+        if (pos !== '' && prodi !== '') {
+          text = pos.toLowerCase().includes(prodi.toLowerCase()) ? pos : pos + ' • ' + prodi;
+        } else if (pos !== '') {
+          text = pos;
+        } else if (prodi !== '') {
+          text = prodi;
+        } else {
+          text = person.role_display_name || '';
+        }
+      }
+
+      return text;
+    }
+
+    function buildTemplateSlotSignersMap(selectedTemplate) {
+      const slotSigners = {};
+      const slots = selectedTemplate && Array.isArray(selectedTemplate.signature_slots)
+        ? selectedTemplate.signature_slots
+        : [];
+
+      slots.forEach((slot, index) => {
+        const slotNum = Number(slot.slot || (index + 1));
+        const label = slot.label || ('Penandatangan ' + slotNum);
+
+        if (slot.mode === 'FIXED' && slot.signer && slot.signer.full_name) {
+          slotSigners[slotNum] = {
+            label: label,
+            full_name: slot.signer.full_name,
+            identity_number: slot.signer.identity_number || '',
+            role_display_name: slot.signer.role_display_name || ''
+          };
+        } else if (slot.mode === 'REQUESTER' && selectedRequesterSigners[slotNum]) {
+          const picked = selectedRequesterSigners[slotNum];
+          slotSigners[slotNum] = {
+            label: label,
+            full_name: picked.full_name || '',
+            identity_number: picked.identity_number || '',
+            role_display_name: picked.role_display_name || ''
+          };
+        } else {
+          slotSigners[slotNum] = {
+            label: label,
+            full_name: '',
+            identity_number: '',
+            role_display_name: ''
+          };
+        }
+      });
+
+      return slotSigners;
+    }
+
+    function getTakenTemplateSignerIds(selectedTemplate, excludeSlotNum) {
+      const taken = [];
+      const slots = selectedTemplate && Array.isArray(selectedTemplate.signature_slots)
+        ? selectedTemplate.signature_slots
+        : [];
+
+      slots.forEach((slot, index) => {
+        const slotNum = Number(slot.slot || (index + 1));
+
+        if (slotNum !== excludeSlotNum) {
+          if (slot.mode === 'FIXED' && slot.signer_id) {
+            taken.push(String(slot.signer_id));
+          } else if (slot.mode === 'REQUESTER' && selectedRequesterSigners[slotNum] && selectedRequesterSigners[slotNum].id) {
+            taken.push(String(selectedRequesterSigners[slotNum].id));
+          }
+        }
+      });
+
+      return taken;
+    }
+
+    function attachRequesterSlotSearch(slotNum, inputEl, dropdownEl, messageEl, resultsEl, selectedTemplate, allowSelf, slotLabel, slotErrorEl) {
+      let timerId = null;
+      let abortController = null;
+
+      function showDropdownMsg(msg) {
+        messageEl.textContent = msg;
+        messageEl.hidden = !msg;
+      }
+
+      function renderResultItem(person) {
+        const li = document.createElement('li');
+        const hasCert = Number(person.has_active_cert) === 1;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !hasCert;
+        btn.className = 'flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-left enabled:hover:bg-brand-soft disabled:bg-surface-container-low';
+
+        const info = document.createElement('span');
+        info.className = 'min-w-0';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'block break-words text-xs font-semibold text-primary';
+        nameEl.textContent = person.full_name || '';
+
+        const detailEl = document.createElement('span');
+        detailEl.className = 'mt-0.5 block break-words text-[11px] text-on-surface-variant';
+        detailEl.textContent = [
+          formatTemplateSignerAffiliation(person),
+          person.email || '',
+          person.identity_number ? 'NIP/NIM ' + person.identity_number : ''
+        ].filter(Boolean).join(' • ');
+
+        info.append(nameEl, detailEl);
+
+        const badgeTpl = document.getElementById(hasCert ? 'active-signer-certificate' : 'inactive-signer-certificate');
+        btn.append(info);
+
+        if (badgeTpl) {
+          btn.append(badgeTpl.content.cloneNode(true));
+        }
+
+        btn.addEventListener('click', () => {
+          const isSelf = ME.id && String(person.id).toLowerCase() === String(ME.id).toLowerCase();
+
+          if (!allowSelf && isSelf) {
+            dropdownEl.hidden = true;
+
+            if (slotErrorEl) {
+              slotErrorEl.textContent = 'Anda tidak dapat mengisi slot ' + slotLabel + ' dengan akun sendiri.';
+              slotErrorEl.classList.remove('hidden');
+            }
+          } else {
+            selectedRequesterSigners[slotNum] = {
+              id: String(person.id),
+              full_name: person.full_name || '',
+              identity_number: person.identity_number || '',
+              email: person.email || '',
+              position: person.position || '',
+              study_program: person.study_program || '',
+              role_display_name: person.role_display_name || ''
+            };
+
+            clearError();
+            renderTemplateSigners();
+            renderTemplatePreview();
+          }
+        });
+
+        li.appendChild(btn);
+
+        return li;
+      }
+
+      async function executeSearch(query) {
+        if (abortController) {
+          abortController.abort();
+        }
+
+        abortController = new AbortController();
+
+        try {
+          const response = await fetch('/Tandain/triage/searchSigners?q=' + encodeURIComponent(query), {
+            headers: { Accept: 'application/json' },
+            signal: abortController.signal
+          });
+
+          if (!response.ok) {
+            throw new Error('Pencarian gagal.');
+          }
+
+          const people = await response.json();
+
+          if (!abortController.signal.aborted) {
+            const taken = getTakenTemplateSignerIds(selectedTemplate, slotNum);
+            const selfId = ME.id ? String(ME.id).toLowerCase() : '';
+            const filtered = Array.isArray(people)
+              ? people.filter((p) => {
+                  const candidateId = String(p.id);
+                  const blockedSelf = !allowSelf && selfId !== '' && candidateId.toLowerCase() === selfId;
+
+                  return !taken.includes(candidateId) && !blockedSelf;
+                })
+              : [];
+
+            resultsEl.replaceChildren(...filtered.map(renderResultItem));
+
+            if (filtered.length === 0) {
+              showDropdownMsg('Tidak ada penandatangan yang cocok.');
+            } else {
+              showDropdownMsg('');
+            }
+          }
+        } catch (err) {
+          if (!abortController.signal.aborted) {
+            resultsEl.replaceChildren();
+            showDropdownMsg('Pencarian tidak dapat dimuat.');
+          }
+        }
+      }
+
+      function scheduleSearch() {
+        const query = inputEl.value.trim();
+
+        clearTimeout(timerId);
+
+        if (query.length < 2) {
+          if (abortController) {
+            abortController.abort();
+          }
+
+          resultsEl.replaceChildren();
+          showDropdownMsg('Ketik minimal 2 huruf nama, NIP/NIM, atau email PNJ.');
+          dropdownEl.hidden = false;
+        } else {
+          showDropdownMsg('Mencari penandatangan...');
+          dropdownEl.hidden = false;
+          timerId = setTimeout(() => executeSearch(query), 200);
+        }
+      }
+
+      inputEl.addEventListener('input', scheduleSearch);
+      inputEl.addEventListener('focus', scheduleSearch);
+      inputEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          dropdownEl.hidden = true;
+        }
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!inputEl.parentElement.contains(event.target)) {
+          dropdownEl.hidden = true;
+        }
+      });
+    }
+
+    function renderTemplateSigners() {
+      const selected = getSelectedTemplate();
+
+      if (selected && templateSignersContainer) {
+        templateSignersContainer.innerHTML = '';
+
+        const slots = Array.isArray(selected.signature_slots) ? selected.signature_slots : [];
+
+        if (slots.length === 0) {
+          const note = document.createElement('div');
+          note.className = 'p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-xs text-[#b91c1c] font-medium';
+          note.textContent = 'Template ini belum memiliki konfigurasi penandatangan dan perlu diperbarui Admin TU.';
+          templateSignersContainer.appendChild(note);
+        } else {
+          slots.forEach((slot, index) => {
+            const slotNum = Number(slot.slot || (index + 1));
+            const label = slot.label || ('Penandatangan ' + slotNum);
+
+            const card = document.createElement('div');
+            card.className = 'rounded-lg border border-outline-variant bg-surface-container-low p-3 space-y-2';
+
+            const header = document.createElement('div');
+            header.className = 'flex items-center justify-between gap-2';
+
+            const titleWrap = document.createElement('div');
+            titleWrap.className = 'flex items-center gap-2 min-w-0';
+
+            const badge = document.createElement('span');
+            badge.className = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-container text-[11px] font-bold text-white';
+            badge.textContent = String(slotNum);
+
+            const labelEl = document.createElement('span');
+            labelEl.className = 'text-xs font-bold text-primary truncate';
+            labelEl.textContent = label;
+
+            titleWrap.append(badge, labelEl);
+
+            const typePill = document.createElement('span');
+            typePill.className = 'shrink-0 rounded-full border border-outline-variant bg-white px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant';
+            typePill.textContent = slot.mode === 'FIXED' ? 'Tetap' : 'Pilih Penandatangan';
+
+            header.append(titleWrap, typePill);
+            card.appendChild(header);
+
+            if (slot.mode === 'FIXED') {
+              if (slot.signer && slot.signer.full_name) {
+                const infoBox = document.createElement('div');
+                infoBox.className = 'rounded-lg border border-outline-variant bg-white px-3 py-2';
+
+                const nameP = document.createElement('p');
+                nameP.className = 'text-xs font-semibold text-primary';
+                nameP.textContent = slot.signer.full_name;
+
+                const metaP = document.createElement('p');
+                metaP.className = 'text-[11px] text-on-surface-variant mt-0.5';
+                metaP.textContent = [slot.signer.identity_number, slot.signer.email].filter(Boolean).join(' • ');
+
+                infoBox.append(nameP, metaP);
+
+                if (slot.signer.is_assignable === false) {
+                  const warnP = document.createElement('p');
+                  warnP.className = 'text-[11px] font-semibold text-[#b91c1c] mt-1';
+                  warnP.textContent = 'Template ini perlu diperbarui Admin TU.';
+                  infoBox.appendChild(warnP);
+                }
+
+                card.appendChild(infoBox);
+              } else {
+                const warnBox = document.createElement('p');
+                warnBox.className = 'text-xs font-semibold text-[#b91c1c]';
+                warnBox.textContent = 'Template ini perlu diperbarui Admin TU.';
+                card.appendChild(warnBox);
+              }
+            } else {
+              const allowSelf = Boolean(slot.allow_self);
+              const picked = selectedRequesterSigners[slotNum] || null;
+              const isPickedSelf = picked && ME.id && String(picked.id).toLowerCase() === String(ME.id).toLowerCase();
+
+              const slotErrorEl = document.createElement('p');
+              slotErrorEl.id = 'tpl-slot-error-' + slotNum;
+              slotErrorEl.className = 'hidden text-xs font-semibold text-[#b91c1c]';
+
+              if (picked) {
+                const pickedBox = document.createElement('div');
+                pickedBox.className = 'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ' + (!allowSelf && isPickedSelf ? 'border-[#fecaca] bg-[#fef2f2]' : 'border-[#bbf7d0] bg-[#f0fdf4]');
+
+                const info = document.createElement('div');
+                info.className = 'min-w-0';
+
+                const nameP = document.createElement('p');
+                nameP.className = 'text-xs font-semibold text-primary truncate';
+                nameP.textContent = picked.full_name;
+
+                const metaP = document.createElement('p');
+                metaP.className = 'text-[11px] text-on-surface-variant truncate';
+                metaP.textContent = [picked.identity_number, picked.email].filter(Boolean).join(' • ');
+
+                info.append(nameP, metaP);
+
+                const changeBtn = document.createElement('button');
+                changeBtn.type = 'button';
+                changeBtn.className = 'shrink-0 text-xs font-semibold text-secondary hover:underline';
+                changeBtn.textContent = 'Ganti';
+                changeBtn.addEventListener('click', () => {
+                  delete selectedRequesterSigners[slotNum];
+                  renderTemplateSigners();
+                  renderTemplatePreview();
+                });
+
+                pickedBox.append(info, changeBtn);
+                card.appendChild(pickedBox);
+
+                if (!allowSelf && isPickedSelf) {
+                  slotErrorEl.textContent = 'Anda tidak dapat mengisi slot ' + label + ' dengan akun sendiri.';
+                  slotErrorEl.classList.remove('hidden');
+                }
+              } else {
+                const searchWrap = document.createElement('div');
+                searchWrap.className = 'relative';
+
+                const searchInput = document.createElement('input');
+                searchInput.type = 'text';
+                searchInput.id = 'tpl-requester-signer-' + slotNum;
+                searchInput.autocomplete = 'off';
+                searchInput.maxLength = 100;
+                searchInput.placeholder = 'Cari nama, NIP/NIM, atau email ' + label + '...';
+                searchInput.className = 'h-10 w-full rounded-lg border border-outline-variant bg-white pl-9 pr-3 text-xs text-primary outline-none focus:border-brand focus:ring-1 focus:ring-brand';
+
+                const iconSpan = document.createElement('span');
+                iconSpan.className = 'material-symbols-outlined pointer-events-none absolute left-2.5 top-2.5 text-[18px] text-on-surface-variant';
+                iconSpan.setAttribute('aria-hidden', 'true');
+                iconSpan.textContent = 'person_search';
+
+                const dropdown = document.createElement('div');
+                dropdown.className = 'absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-outline-variant bg-white shadow-md';
+                dropdown.hidden = true;
+
+                const msgEl = document.createElement('p');
+                msgEl.className = 'px-3 py-2 text-xs text-on-surface-variant';
+
+                const resultsList = document.createElement('ul');
+                resultsList.className = 'max-h-52 divide-y divide-surface-container overflow-y-auto';
+
+                dropdown.append(msgEl, resultsList);
+                searchWrap.append(searchInput, iconSpan, dropdown);
+                card.appendChild(searchWrap);
+
+                if (allowSelf && ME.id) {
+                  const selfAlreadyTaken = getTakenTemplateSignerIds(selected, slotNum).includes(String(ME.id));
+
+                  if (!selfAlreadyTaken) {
+                    const selfBtn = document.createElement('button');
+                    selfBtn.type = 'button';
+                    selfBtn.className = 'btn-sm inline-flex items-center gap-1 border border-outline-variant bg-white hover:bg-surface-container text-primary font-semibold transition-colors';
+                    selfBtn.textContent = 'Saya sendiri';
+                    selfBtn.addEventListener('click', () => {
+                      if (!ME.canSign) {
+                        slotErrorEl.textContent = 'Akun Anda harus aktif dan memiliki sertifikat TTE aktif untuk mengisi slot ini.';
+                        slotErrorEl.classList.remove('hidden');
+                      } else {
+                        selectedRequesterSigners[slotNum] = {
+                          id: String(ME.id),
+                          full_name: ME.name || '',
+                          identity_number: ME.identity || '',
+                          email: ME.email || '',
+                          position: ME.position || '',
+                          study_program: ME.study_program || '',
+                          role_display_name: ME.role_display_name || ''
+                        };
+
+                        clearError();
+                        renderTemplateSigners();
+                        renderTemplatePreview();
+                      }
+                    });
+
+                    card.appendChild(selfBtn);
+                  }
+                }
+
+                attachRequesterSlotSearch(slotNum, searchInput, dropdown, msgEl, resultsList, selected, allowSelf, label, slotErrorEl);
+              }
+
+              card.appendChild(slotErrorEl);
+            }
+
+            templateSignersContainer.appendChild(card);
+          });
+        }
+      }
+    }
+
     function renderTemplatePreview() {
       const selected = getSelectedTemplate();
 
       if (selected && previewSheet && window.PnjLetterRenderer) {
         const valuesMap = buildTemplateValuesMap(selected, true);
+        const slotSigners = buildTemplateSlotSignersMap(selected);
 
-        window.PnjLetterRenderer.renderIntoSheet(previewSheet, selected.html_content, valuesMap, { isPreview: true });
+        window.PnjLetterRenderer.renderIntoSheet(previewSheet, selected.html_content, valuesMap, {
+          isPreview: true,
+          slotSigners: slotSigners,
+          signatureSlots: selected.signature_slots
+        });
         updatePreviewScale();
         window.requestAnimationFrame(updatePreviewScale);
       }
@@ -711,6 +1195,8 @@ $requesterEmail = $user['email'] ?? '-';
           });
         }
 
+        selectedRequesterSigners = {};
+        renderTemplateSigners();
         syncTemplateInputsDisabledState();
         renderTemplatePreview();
       }
@@ -772,10 +1258,8 @@ $requesterEmail = $user['email'] ?? '-';
       if (submitBtnText) {
         if (active) {
           submitBtnText.textContent = 'Membuat PDF & Mengirim...';
-        } else if (submissionMode.value === 'template') {
-          submitBtnText.textContent = 'Buat & Ajukan Dokumen';
         } else {
-          submitBtnText.textContent = 'Lanjut ke Atur Posisi TTE';
+          updateSubmitButtonLabel();
         }
       }
     }
@@ -793,39 +1277,35 @@ $requesterEmail = $user['email'] ?? '-';
       tabUploadContent.classList.toggle('hidden', isTemplate);
       tabTemplateContent.classList.toggle('hidden', !isTemplate);
 
-      submissionMode.value = isTemplate ? 'template' : 'upload';
-
-      if (!userTouchedRouting) {
-        if (isTemplate && signerIds().length === 0) {
-          triageCheck.checked = true;
-          updateTriageState();
-        } else if (!isTemplate) {
-          triageCheck.checked = false;
-          updateTriageState();
-        }
+      if (sectionSignersBlock) {
+        sectionSignersBlock.classList.toggle('hidden', isTemplate);
       }
 
-      syncTemplateInputsDisabledState();
+      submissionMode.value = isTemplate ? 'template' : 'upload';
 
-      submitBtnText.textContent = isTemplate ? 'Buat & Ajukan Dokumen' : 'Lanjut ke Atur Posisi TTE';
+      syncTemplateInputsDisabledState();
+      updateSubmitButtonLabel();
+
       pageSubtitle.textContent = isTemplate
         ? 'Pilih template resmi, lengkapi data surat, dan tinjau pratinjau A4 sebelum diajukan'
         : 'Unggah berkas PDF dan tentukan alur pihak penandatangan';
 
       if (isTemplate) {
+        renderTemplateSigners();
         renderTemplatePreview();
       }
     }
 
-    // Alur pengajuan berbasis template: sinkronkan nomor urut terbaru, render PDF A4 di browser,
-    // petakan slot {{kolom_ttd_n}} ke auto_positions, lalu kirim via FormData AJAX.
     async function submitTemplateForm() {
       const selected = getSelectedTemplate();
 
       if (!selected) {
         showError('Template surat resmi belum tersedia.');
+      } else if (selected.needs_update) {
+        showError('Template ini perlu diperbarui Admin TU.');
       } else {
         const schema = Array.isArray(selected.placeholders_schema) ? selected.placeholders_schema : [];
+        const slots = Array.isArray(selected.signature_slots) ? selected.signature_slots : [];
         const fieldValues = collectTemplateFieldValues();
         let validationError = '';
         let firstInvalidInput = null;
@@ -841,14 +1321,44 @@ $requesterEmail = $user['email'] ?? '-';
           }
         });
 
+        const requesterSignersPayload = {};
+
+        if (validationError === '') {
+          if (slots.length === 0) {
+            validationError = 'Template ini perlu diperbarui Admin TU.';
+          } else {
+            for (let i = 0; i < slots.length; i++) {
+              const slot = slots[i];
+              const slotNum = Number(slot.slot || (i + 1));
+              const slotLabel = slot.label || ('Penandatangan ' + slotNum);
+
+              if (slot.mode === 'REQUESTER') {
+                const picked = selectedRequesterSigners[slotNum];
+                const allowSelf = Boolean(slot.allow_self);
+
+                if (!picked || !picked.id) {
+                  validationError = 'Pilih penandatangan untuk ' + slotLabel + '.';
+                  firstInvalidInput = document.getElementById('tpl-requester-signer-' + slotNum);
+                  break;
+                }
+
+                if (!allowSelf && ME.id && String(picked.id).toLowerCase() === String(ME.id).toLowerCase()) {
+                  validationError = 'Anda tidak dapat mengisi slot ' + slotLabel + ' dengan akun sendiri.';
+                  break;
+                }
+
+                requesterSignersPayload[String(slotNum)] = String(picked.id);
+              }
+            }
+          }
+        }
+
         if (validationError !== '') {
           showError(validationError);
 
           if (firstInvalidInput) {
             firstInvalidInput.focus();
           }
-        } else if (!triageCheck.checked && signerIds().length === 0) {
-          showError('Pilih minimal satu penandatangan, atau centang "Saya tidak tahu alur pejabat penandatangan".');
         } else if (!previewSheet || !window.PnjLetterRenderer) {
           showError('Komponen pembuat surat PDF belum siap.');
         } else {
@@ -874,8 +1384,13 @@ $requesterEmail = $user['email'] ?? '-';
 
             const exportSheet = previewSheet.cloneNode(true);
             const exportValues = buildTemplateValuesMap(selected, false);
+            const slotSigners = buildTemplateSlotSignersMap(selected);
 
-            window.PnjLetterRenderer.renderIntoSheet(exportSheet, selected.html_content, exportValues, { isPreview: false });
+            window.PnjLetterRenderer.renderIntoSheet(exportSheet, selected.html_content, exportValues, {
+              isPreview: false,
+              slotSigners: slotSigners,
+              signatureSlots: selected.signature_slots
+            });
 
             const renderResult = await window.PnjLetterRenderer.generatePdfWithSlots(exportSheet);
             const pdfBlob = renderResult ? renderResult.blob : null;
@@ -889,6 +1404,10 @@ $requesterEmail = $user['email'] ?? '-';
               throw new Error('Ukuran PDF hasil template melebihi batas maksimal 2 MB.');
             }
 
+            if (extractedSlots.length !== slots.length) {
+              throw new Error('Posisi kotak TTD pada template tidak sesuai. Hubungi Admin TU.');
+            }
+
             const formData = new FormData();
             const safeFilename = (selected.template_code || 'surat').toLowerCase().replace(/[^a-z0-9_-]/g, '-') + '.pdf';
             const pdfFile = new File([pdfBlob], safeFilename, { type: 'application/pdf' });
@@ -899,55 +1418,11 @@ $requesterEmail = $user['email'] ?? '-';
             formData.append('template_id', selected.id);
             formData.append('document_number', exportValues.nomor_surat || '');
             formData.append('template_fields_json', JSON.stringify(fieldValues));
+            formData.append('requester_signers_json', JSON.stringify(requesterSignersPayload));
+            formData.append('slot_positions_json', JSON.stringify(extractedSlots));
             formData.append('title', templateDocTitle ? templateDocTitle.value.trim() : '');
             formData.append('expires_at', tplExpires ? tplExpires.value : '');
             formData.append('document_file', pdfFile, safeFilename);
-
-            if (triageCheck.checked) {
-              formData.append('is_triage', '1');
-            } else {
-              const selectedSigners = signerIds();
-
-              if (sequentialCheck.checked) {
-                formData.append('is_sequential', '1');
-              }
-
-              selectedSigners.forEach((id) => {
-                formData.append('signers[]', id);
-              });
-
-              // Petakan posisi slot {{kolom_ttd_1}}, {{kolom_ttd_2}}, dst. sesuai urutan penandatangan yang dipilih.
-              if (extractedSlots.length > 0) {
-                const slotsByNumber = {};
-
-                extractedSlots.forEach((slotItem) => {
-                  const slotNumber = slotItem && Number.isInteger(Number(slotItem.slot)) ? Number(slotItem.slot) : 0;
-
-                  if (slotNumber >= 1 && !slotsByNumber[slotNumber]) {
-                    slotsByNumber[slotNumber] = slotItem;
-                  }
-                });
-
-                const autoPositions = [];
-
-                for (let i = 0; i < selectedSigners.length; i++) {
-                  const matchedSlot = slotsByNumber[i + 1];
-
-                  if (matchedSlot) {
-                    autoPositions.push({
-                      signer_id: selectedSigners[i],
-                      page: matchedSlot.page,
-                      x: matchedSlot.x,
-                      y: matchedSlot.y
-                    });
-                  }
-                }
-
-                if (autoPositions.length > 0) {
-                  formData.append('auto_positions', JSON.stringify(autoPositions));
-                }
-              }
-            }
 
             const response = await fetch('/Tandain/document/create', {
               method: 'POST',

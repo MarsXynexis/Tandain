@@ -52,15 +52,6 @@ class User
         return $user;
     }
 
-    public function findRoleByName($name)
-    {
-        $this->db->query("SELECT id FROM roles WHERE name = :name LIMIT 1");
-
-        $this->db->bind('name', $name);
-
-        return $this->db->single();
-    }
-
     public function getAllRoles()
     {
         $this->db->query("SELECT id, name, display_name FROM roles ORDER BY name ASC");
@@ -201,6 +192,52 @@ class User
         }
 
         return $rows;
+    }
+
+    public function getSignerProfilesByIds(array $userIds)
+    {
+        $ids = array_values(array_unique(array_filter($userIds, static function ($id) {
+            return is_string($id) && isValidUuid($id);
+        })));
+
+        $profiles = [];
+
+        if (!empty($ids)) {
+            $placeholders = [];
+
+            foreach ($ids as $index => $id) {
+                $placeholders[] = ':id' . $index;
+            }
+
+            $sql = "SELECT DISTINCT users.id, users.full_name, users.identity_number, users.email, users.position, users.study_program, users.status,
+                        roles.name AS role_name,
+                        roles.display_name AS role_display_name,
+                        CASE WHEN sc.id IS NOT NULL THEN 1 ELSE 0 END AS has_active_cert
+                    FROM " . $this->table . " AS users
+                    JOIN roles ON roles.id = users.role_id
+                    LEFT JOIN signer_certificates sc ON sc.user_id = users.id
+                        AND sc.status = 'ACTIVE'
+                        AND CURRENT_TIMESTAMP BETWEEN sc.valid_from AND sc.valid_until
+                    WHERE users.id IN (" . implode(', ', $placeholders) . ")";
+
+            $this->db->query($sql);
+
+            foreach ($ids as $index => $id) {
+                $this->db->bind('id' . $index, $id);
+            }
+
+            $rows = $this->db->resultSet();
+
+            foreach ($rows as $row) {
+                $row['is_assignable'] = ($row['status'] ?? '') === 'ACTIVE'
+                    && ($row['role_name'] ?? '') !== 'admin_tu'
+                    && (int) ($row['has_active_cert'] ?? 0) === 1;
+
+                $profiles[$row['id']] = $row;
+            }
+        }
+
+        return $profiles;
     }
 
     public function searchSignerCandidates($keyword)

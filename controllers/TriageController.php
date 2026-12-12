@@ -114,55 +114,64 @@ class TriageController extends Controller
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $documentId = trim($_POST['document_id'] ?? '');
-            $documentNumber = trim($_POST['document_number'] ?? '');
-            $expiresAt = trim($_POST['expires_at'] ?? '');
-            $isSequential = isset($_POST['is_sequential']) && $_POST['is_sequential'] === '1';
-            $signerIds = is_array($_POST['signer_ids'] ?? null) ? $_POST['signer_ids'] : [];
 
-            $docModel = $this->model('Document');
-            $userModel = $this->model('User');
-            $doc = !empty($documentId) ? $docModel->findById($documentId) : null;
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.');
 
-            if (!empty($doc) && !empty($doc['document_number']) && $docModel->isCreatedFromTemplate($documentId)) {
-                $documentNumber = trim((string) $doc['document_number']);
-            }
-
-            $signersList = [];
-            $assignedSignerIds = [];
-
-            foreach ($signerIds as $signerId) {
-                if (!empty($signerId) && !in_array($signerId, $assignedSignerIds, true)) {
-                    $assignedSignerIds[] = $signerId;
-                    $signersList[] = ['signer_id' => $signerId];
+                if (!empty($documentId)) {
+                    $redirectUrl = '/Tandain/triage/review/' . rawurlencode($documentId);
                 }
-            }
-
-            if (empty($doc)) {
-                $this->setFlash('error', 'Dokumen yang ingin didisposisikan tidak ditemukan.');
-            } elseif ($doc['status'] !== 'PENDING_TRIAGE') {
-                $this->setFlash('error', 'Dokumen ini sudah tidak berada pada antrean disposisi.');
             } else {
-                $redirectUrl = '/Tandain/triage/review/' . rawurlencode($documentId);
+                $documentNumber = trim($_POST['document_number'] ?? '');
+                $expiresAt = trim($_POST['expires_at'] ?? '');
+                $isSequential = isset($_POST['is_sequential']) && $_POST['is_sequential'] === '1';
+                $signerIds = is_array($_POST['signer_ids'] ?? null) ? $_POST['signer_ids'] : [];
 
-                if (empty($signersList)) {
-                    $this->setFlash('error', 'Tetapkan minimal satu penandatangan sebelum menyimpan disposisi.');
-                } elseif (count($userModel->getAssignableSignersByIds($assignedSignerIds)) !== count($assignedSignerIds)) {
-                    $this->setFlash('error', 'Pilih akun civitas aktif yang memiliki sertifikat TTE dan bukan Admin TU.');
-                } elseif (!empty($expiresAt) && !$this->isValidDate($expiresAt)) {
-                    $this->setFlash('error', 'Batas kedaluwarsa dokumen tidak valid.');
-                } elseif (!empty($expiresAt) && $expiresAt < date('Y-m-d')) {
-                    $this->setFlash('error', 'Batas kedaluwarsa dokumen tidak boleh berada di masa lalu.');
-                } elseif (mb_strlen($documentNumber) > 100) {
-                    $this->setFlash('error', 'Nomor naskah kedinasan maksimal terdiri dari 100 karakter.');
-                } elseif (!empty($documentNumber) && !empty($docModel->isDocumentNumberTaken($documentNumber, $documentId))) {
-                    $this->setFlash('error', 'Nomor naskah kedinasan sudah digunakan oleh dokumen lain.');
+                $docModel = $this->model('Document');
+                $userModel = $this->model('User');
+                $doc = !empty($documentId) ? $docModel->findById($documentId) : null;
+
+                if (!empty($doc) && !empty($doc['document_number']) && $docModel->isCreatedFromTemplate($documentId)) {
+                    $documentNumber = trim((string) $doc['document_number']);
+                }
+
+                $signersList = [];
+                $assignedSignerIds = [];
+
+                foreach ($signerIds as $signerId) {
+                    if (!empty($signerId) && !in_array($signerId, $assignedSignerIds, true)) {
+                        $assignedSignerIds[] = $signerId;
+                        $signersList[] = ['signer_id' => $signerId];
+                    }
+                }
+
+                if (empty($doc)) {
+                    $this->setFlash('error', 'Dokumen yang ingin didisposisikan tidak ditemukan.');
+                } elseif ($doc['status'] !== 'PENDING_TRIAGE') {
+                    $this->setFlash('error', 'Dokumen ini sudah tidak berada pada antrean disposisi.');
                 } else {
-                    $success = $docModel->applyTriageDisposition($documentId, $_SESSION['user']['id'], $documentNumber, $signersList, $isSequential, $expiresAt);
+                    $redirectUrl = '/Tandain/triage/review/' . rawurlencode($documentId);
 
-                    if ($success) {
-                        $redirectUrl = '/Tandain/triage/position/' . rawurlencode($documentId);
+                    if (empty($signersList)) {
+                        $this->setFlash('error', 'Tetapkan minimal satu penandatangan sebelum menyimpan disposisi.');
+                    } elseif (count($userModel->getAssignableSignersByIds($assignedSignerIds)) !== count($assignedSignerIds)) {
+                        $this->setFlash('error', 'Pilih akun civitas aktif yang memiliki sertifikat TTE dan bukan Admin TU.');
+                    } elseif (!empty($expiresAt) && !$this->isValidDate($expiresAt)) {
+                        $this->setFlash('error', 'Batas kedaluwarsa dokumen tidak valid.');
+                    } elseif (!empty($expiresAt) && $expiresAt < date('Y-m-d')) {
+                        $this->setFlash('error', 'Batas kedaluwarsa dokumen tidak boleh berada di masa lalu.');
+                    } elseif (mb_strlen($documentNumber) > 100) {
+                        $this->setFlash('error', 'Nomor naskah kedinasan maksimal terdiri dari 100 karakter.');
+                    } elseif (!empty($documentNumber) && !empty($docModel->isDocumentNumberTaken($documentNumber, $documentId))) {
+                        $this->setFlash('error', 'Nomor naskah kedinasan sudah digunakan oleh dokumen lain.');
                     } else {
-                        $this->setFlash('error', 'Disposisi gagal disimpan. Periksa kembali data penandatangan.');
+                        $success = $docModel->applyTriageDisposition($documentId, $_SESSION['user']['id'], $documentNumber, $signersList, $isSequential, $expiresAt);
+
+                        if ($success) {
+                            $redirectUrl = '/Tandain/triage/position/' . rawurlencode($documentId);
+                        } else {
+                            $this->setFlash('error', 'Disposisi gagal disimpan. Periksa kembali data penandatangan.');
+                        }
                     }
                 }
             }
@@ -239,28 +248,37 @@ class TriageController extends Controller
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $documentId = trim($_POST['document_id'] ?? '');
-            $reason = trim($_POST['rejection_reason'] ?? '');
 
-            $docModel = $this->model('Document');
-            $doc = !empty($documentId) ? $docModel->findById($documentId) : null;
+            if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+                $this->setFlash('error', 'Sesi formulir tidak valid. Silakan muat ulang halaman dan coba lagi.');
 
-            if (empty($doc)) {
-                $this->setFlash('error', 'Dokumen yang ingin ditolak tidak ditemukan.');
-            } elseif ($doc['status'] !== 'PENDING_TRIAGE') {
-                $this->setFlash('error', 'Dokumen ini sudah tidak berada pada antrean disposisi.');
-            } elseif (empty($reason)) {
-                $this->setFlash('error', 'Alasan penolakan wajib diisi.');
-            } elseif (mb_strlen($reason) > 1000) {
-                $this->setFlash('error', 'Alasan penolakan maksimal terdiri dari 1000 karakter.');
+                if (!empty($documentId)) {
+                    $redirectUrl = '/Tandain/triage/review/' . rawurlencode($documentId);
+                }
             } else {
-                $success = $docModel->rejectTriageDisposition($documentId, $_SESSION['user']['id'], $reason);
+                $reason = trim($_POST['rejection_reason'] ?? '');
 
-                if ($success) {
-                    $this->setFlash('success', 'Pengajuan dokumen ditolak dan alasan telah dicatat pada log audit.');
+                $docModel = $this->model('Document');
+                $doc = !empty($documentId) ? $docModel->findById($documentId) : null;
 
-                    $redirectUrl = '/Tandain/triage?status=rejected';
+                if (empty($doc)) {
+                    $this->setFlash('error', 'Dokumen yang ingin ditolak tidak ditemukan.');
+                } elseif ($doc['status'] !== 'PENDING_TRIAGE') {
+                    $this->setFlash('error', 'Dokumen ini sudah tidak berada pada antrean disposisi.');
+                } elseif (empty($reason)) {
+                    $this->setFlash('error', 'Alasan penolakan wajib diisi.');
+                } elseif (mb_strlen($reason) > 1000) {
+                    $this->setFlash('error', 'Alasan penolakan maksimal terdiri dari 1000 karakter.');
                 } else {
-                    $this->setFlash('error', 'Penolakan dokumen gagal disimpan.');
+                    $success = $docModel->rejectTriageDisposition($documentId, $_SESSION['user']['id'], $reason);
+
+                    if ($success) {
+                        $this->setFlash('success', 'Pengajuan dokumen ditolak dan alasan telah dicatat pada log audit.');
+
+                        $redirectUrl = '/Tandain/triage?status=rejected';
+                    } else {
+                        $this->setFlash('error', 'Penolakan dokumen gagal disimpan.');
+                    }
                 }
             }
         }

@@ -1,6 +1,13 @@
 (function (window, document) {
   'use strict';
 
+  const PAGE_WIDTH_MM = 210;
+  const PAGE_HEIGHT_MM = 297;
+  const SLOT_WIDTH_MM = 58;
+  const SLOT_HEIGHT_MM = 18;
+  const TOP_MARGIN_MM = 16;
+  const BOTTOM_GUARD_MM = 10;
+
   const INDONESIAN_MONTHS = [
     'Januari',
     'Februari',
@@ -18,6 +25,22 @@
 
   function hasNonEmptyValue(value) {
     return value !== undefined && value !== null && String(value).trim() !== '';
+  }
+
+  function isFiniteNumber(value) {
+    return value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
+  }
+
+  function hasPositionedSlots(signatureSlots) {
+    let found = false;
+
+    if (Array.isArray(signatureSlots) && signatureSlots.length > 0) {
+      found = signatureSlots.some(function (slot) {
+        return slot && isFiniteNumber(slot.x) && isFiniteNumber(slot.y_offset);
+      });
+    }
+
+    return found;
   }
 
   function escapeHtml(value) {
@@ -95,16 +118,177 @@
     return found;
   }
 
-  function renderSignatureSlot(slotNumber, isPreview) {
-    let html = '';
+  function resolveSlotSignerInfo(slotNumber, slotSigners, slotConfig) {
+    let info = null;
 
-    if (isPreview) {
-      html = '<span class="pnj-ttd-placeholder" data-ttd-slot="' + slotNumber + '">Slot TTD Elektronik ' + slotNumber + '</span>';
-    } else {
-      html = '<span class="pnj-ttd-space" data-ttd-slot="' + slotNumber + '" style="height: 75px; min-height: 75px; width: 100%; display: block;"></span>';
+    if (slotSigners && typeof slotSigners === 'object') {
+      info = slotSigners[slotNumber] || slotSigners[String(slotNumber)] || null;
     }
 
-    return html;
+    if (!info && slotConfig && typeof slotConfig === 'object') {
+      const signerObj = slotConfig.signer && typeof slotConfig.signer === 'object' ? slotConfig.signer : null;
+
+      info = {
+        label: hasNonEmptyValue(slotConfig.label) ? String(slotConfig.label).trim() : '',
+        full_name: signerObj && hasNonEmptyValue(signerObj.full_name) ? String(signerObj.full_name).trim() : '',
+        identity_number: signerObj && hasNonEmptyValue(signerObj.identity_number) ? String(signerObj.identity_number).trim() : '',
+        role_display_name: signerObj && hasNonEmptyValue(signerObj.role_display_name) ? String(signerObj.role_display_name).trim() : ''
+      };
+    }
+
+    return info;
+  }
+
+  function buildSlotIdentityHtml(slotNumber, isPreview, slotSigners, slotConfig) {
+    const signerInfo = resolveSlotSignerInfo(slotNumber, slotSigners, slotConfig);
+    const fullName = signerInfo && hasNonEmptyValue(signerInfo.full_name)
+      ? String(signerInfo.full_name).trim()
+      : '';
+    const identityNumber = signerInfo && hasNonEmptyValue(signerInfo.identity_number)
+      ? String(signerInfo.identity_number).trim()
+      : '';
+    const roleDisplay = signerInfo && hasNonEmptyValue(signerInfo.role_display_name)
+      ? String(signerInfo.role_display_name).trim().toLowerCase()
+      : '';
+    const slotLabel = signerInfo && hasNonEmptyValue(signerInfo.label)
+      ? String(signerInfo.label).trim()
+      : (slotConfig && hasNonEmptyValue(slotConfig.label) ? String(slotConfig.label).trim() : 'Penandatangan ' + slotNumber);
+
+    let identityHtml = '';
+
+    if (fullName !== '') {
+      identityHtml += '<span class="pnj-ttd-signer-name">' + escapeHtml(fullName) + '</span>';
+
+      if (identityNumber !== '') {
+        const prefix = roleDisplay === 'mahasiswa' ? 'NIM ' : 'NIP ';
+        identityHtml += '<span class="pnj-ttd-signer-id">' + prefix + escapeHtml(identityNumber) + '</span>';
+      }
+    } else if (isPreview) {
+      identityHtml += '<span class="pnj-ttd-signer-placeholder">[Nama ' + escapeHtml(slotLabel) + ']</span>';
+      identityHtml += '<span class="pnj-ttd-signer-id-placeholder">[NIP/NIM Penandatangan]</span>';
+    }
+
+    return identityHtml;
+  }
+
+  function createPositionedSlotElement(ownerDoc, slotConfig, index, options) {
+    const slotNumber = parseInt(slotConfig.slot, 10) || (index + 1);
+    const isPreview = Boolean(options && options.isPreview);
+    const isInteractive = Boolean(options && options.interactive);
+    const slotSigners = options && options.slotSigners && typeof options.slotSigners === 'object' ? options.slotSigners : null;
+    const signerInfo = resolveSlotSignerInfo(slotNumber, slotSigners, slotConfig);
+    const slotLabel = signerInfo && hasNonEmptyValue(signerInfo.label)
+      ? String(signerInfo.label).trim()
+      : (hasNonEmptyValue(slotConfig.label) ? String(slotConfig.label).trim() : 'Penandatangan ' + slotNumber);
+    const signerFullName = signerInfo && hasNonEmptyValue(signerInfo.full_name)
+      ? String(signerInfo.full_name).trim()
+      : '';
+
+    const wrapper = ownerDoc.createElement('div');
+    wrapper.className = isInteractive ? 'pnj-positioned-slot is-interactive' : 'pnj-positioned-slot';
+    wrapper.setAttribute('data-positioned-slot', String(slotNumber));
+    wrapper.setAttribute('data-slot-x', String(Number(slotConfig.x)));
+    wrapper.setAttribute('data-slot-y-offset', String(Number(slotConfig.y_offset)));
+
+    const stampEl = ownerDoc.createElement('div');
+    stampEl.setAttribute('data-ttd-slot', String(slotNumber));
+
+    if (isInteractive) {
+      stampEl.className = 'pnj-ttd-stamp-area is-interactive';
+
+      const titleSpan = ownerDoc.createElement('span');
+      titleSpan.className = 'pnj-ttd-stamp-title';
+      titleSpan.textContent = 'TTD ' + slotNumber;
+
+      const subSpan = ownerDoc.createElement('span');
+      subSpan.className = 'pnj-ttd-stamp-sub';
+      subSpan.textContent = signerFullName !== '' ? signerFullName : slotLabel;
+
+      const removeBtn = ownerDoc.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'pnj-ttd-stamp-remove';
+      removeBtn.setAttribute('data-positioned-slot-remove', String(slotNumber));
+      removeBtn.setAttribute('title', 'Hapus kotak TTD ' + slotNumber);
+      removeBtn.setAttribute('aria-label', 'Hapus kotak TTD ' + slotNumber);
+      removeBtn.textContent = '×';
+
+      stampEl.appendChild(titleSpan);
+      stampEl.appendChild(subSpan);
+      stampEl.appendChild(removeBtn);
+    } else if (isPreview) {
+      stampEl.className = 'pnj-ttd-stamp-area is-preview';
+
+      const titleSpan = ownerDoc.createElement('span');
+      titleSpan.className = 'pnj-ttd-stamp-title';
+      titleSpan.textContent = 'TTD ' + slotNumber;
+
+      const subSpan = ownerDoc.createElement('span');
+      subSpan.className = 'pnj-ttd-stamp-sub';
+      subSpan.textContent = slotLabel;
+
+      stampEl.appendChild(titleSpan);
+      stampEl.appendChild(subSpan);
+    } else {
+      stampEl.className = 'pnj-ttd-stamp-area is-export';
+    }
+
+    wrapper.appendChild(stampEl);
+
+    const identityHtml = buildSlotIdentityHtml(slotNumber, isPreview || isInteractive, slotSigners, slotConfig);
+
+    if (identityHtml !== '') {
+      const identityEl = ownerDoc.createElement('div');
+      identityEl.className = 'pnj-ttd-identity';
+      identityEl.innerHTML = identityHtml;
+      wrapper.appendChild(identityEl);
+    }
+
+    return wrapper;
+  }
+
+  function renderSignatureSlot(slotNumber, isPreview, slotSigners) {
+    const signerInfo = slotSigners && typeof slotSigners === 'object'
+      ? (slotSigners[slotNumber] || slotSigners[String(slotNumber)] || null)
+      : null;
+
+    const fullName = signerInfo && hasNonEmptyValue(signerInfo.full_name)
+      ? String(signerInfo.full_name).trim()
+      : '';
+    const identityNumber = signerInfo && hasNonEmptyValue(signerInfo.identity_number)
+      ? String(signerInfo.identity_number).trim()
+      : '';
+    const roleDisplay = signerInfo && hasNonEmptyValue(signerInfo.role_display_name)
+      ? String(signerInfo.role_display_name).trim().toLowerCase()
+      : '';
+    const slotLabel = signerInfo && hasNonEmptyValue(signerInfo.label)
+      ? String(signerInfo.label).trim()
+      : 'Penandatangan ' + slotNumber;
+
+    let boxHtml = '';
+
+    if (isPreview) {
+      const previewHeading = fullName !== ''
+        ? 'TTD ' + slotNumber + ' · ' + escapeHtml(slotLabel)
+        : 'Slot TTD ' + slotNumber + ' · ' + escapeHtml(slotLabel);
+      boxHtml = '<span class="pnj-ttd-placeholder" data-ttd-slot="' + slotNumber + '">' + previewHeading + '</span>';
+    } else {
+      boxHtml = '<span class="pnj-ttd-space" data-ttd-slot="' + slotNumber + '" style="height: 75px; min-height: 75px; width: 100%; display: block;"></span>';
+    }
+
+    let identityHtml = '';
+
+    if (fullName !== '') {
+      identityHtml += '<span class="pnj-ttd-signer-name">' + escapeHtml(fullName) + '</span>';
+
+      if (identityNumber !== '') {
+        const prefix = roleDisplay === 'mahasiswa' ? 'NIM ' : 'NIP ';
+        identityHtml += '<span class="pnj-ttd-signer-id">' + prefix + escapeHtml(identityNumber) + '</span>';
+      }
+    } else if (isPreview) {
+      identityHtml += '<span class="pnj-ttd-signer-placeholder">[Nama ' + escapeHtml(slotLabel) + ']</span>';
+    }
+
+    return '<span class="pnj-ttd-block">' + boxHtml + identityHtml + '</span>';
   }
 
   function resolveRegularTagValue(rawKey, map) {
@@ -148,18 +332,17 @@
     const sourceHtml = bodyHtml === undefined || bodyHtml === null ? '' : String(bodyHtml);
     const map = valuesMap && typeof valuesMap === 'object' ? valuesMap : {};
     const isPreview = Boolean(options && options.isPreview);
-    const tagPattern = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{(nama|nim|nik|nip|nomor_induk)\}/g;
+    const stripSignatureTags = Boolean(options && options.stripSignatureTags);
+    const slotSigners = options && options.slotSigners && typeof options.slotSigners === 'object' ? options.slotSigners : null;
+    const tagPattern = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
 
-    const outputHtml = sourceHtml.replace(tagPattern, function (fullMatch, doubleKey, singleKey) {
-      const rawKey = doubleKey || singleKey;
+    const outputHtml = sourceHtml.replace(tagPattern, function (fullMatch, rawKey) {
       const normalizedKey = String(rawKey).trim().toLowerCase();
       const ttdMatch = normalizedKey.match(/^kolom_ttd_([1-9][0-9]*)$/);
       let replacement = '';
 
-      if (normalizedKey === 'qr_verifikasi') {
-        replacement = '';
-      } else if (ttdMatch) {
-        replacement = renderSignatureSlot(ttdMatch[1], isPreview);
+      if (ttdMatch) {
+        replacement = stripSignatureTags ? '' : renderSignatureSlot(ttdMatch[1], isPreview, slotSigners);
       } else {
         const resolved = resolveRegularTagValue(rawKey, map);
 
@@ -196,15 +379,336 @@
     return element;
   }
 
+  function measureSheetMetrics(sheetEl) {
+    let metrics = null;
+
+    if (sheetEl) {
+      const sheetWidthPx = sheetEl.offsetWidth || 0;
+
+      if (sheetWidthPx > 0) {
+        const sheetRect = sheetEl.getBoundingClientRect();
+        const renderScale = sheetRect.width > 0 ? (sheetRect.width / sheetWidthPx) : 1;
+        const contentEl = sheetEl.querySelector('.pnj-letter-content') || sheetEl.querySelector('.pnj-letter-body');
+        let contentBottomPx = 0;
+
+        if (contentEl) {
+          const contentRect = contentEl.getBoundingClientRect();
+          contentBottomPx = (contentRect.bottom - sheetRect.top) / renderScale;
+        }
+
+        metrics = {
+          sheetWidthPx: sheetWidthPx,
+          sheetRect: sheetRect,
+          renderScale: renderScale,
+          contentBottomPx: contentBottomPx,
+          pxPerMm: sheetWidthPx / PAGE_WIDTH_MM,
+          contentEl: contentEl
+        };
+      }
+    }
+
+    return metrics;
+  }
+
+  function captureOverlayAnchors(sheetEl) {
+    const snapshots = {};
+    const metrics = measureSheetMetrics(sheetEl);
+    const overlayEl = sheetEl ? sheetEl.querySelector('.pnj-signature-overlay') : null;
+
+    if (metrics && overlayEl && metrics.contentEl) {
+      const children = Array.prototype.slice.call(metrics.contentEl.children || []);
+      const childBounds = children.map(function (child) {
+        const rect = child.getBoundingClientRect();
+
+        return {
+          el: child,
+          top: (rect.top - metrics.sheetRect.top) / metrics.renderScale,
+          bottom: (rect.bottom - metrics.sheetRect.top) / metrics.renderScale
+        };
+      });
+
+      overlayEl.querySelectorAll('[data-positioned-slot]').forEach(function (slotEl) {
+        const slotNum = slotEl.getAttribute('data-positioned-slot');
+        const yOffsetVal = parseFloat(slotEl.getAttribute('data-slot-y-offset'));
+
+        if (slotNum && Number.isFinite(yOffsetVal) && yOffsetVal < 0) {
+          const preTopPx = metrics.contentBottomPx + (yOffsetVal * metrics.pxPerMm);
+          let matchedChild = null;
+
+          for (let i = 0; i < childBounds.length; i++) {
+            if (preTopPx >= childBounds[i].top - 6 && preTopPx <= childBounds[i].bottom + 6) {
+              matchedChild = childBounds[i];
+              break;
+            }
+          }
+
+          if (!matchedChild) {
+            for (let i = childBounds.length - 1; i >= 0; i--) {
+              if (childBounds[i].top <= preTopPx) {
+                matchedChild = childBounds[i];
+                break;
+              }
+            }
+          }
+
+          if (matchedChild) {
+            snapshots[slotNum] = {
+              el: matchedChild.el,
+              deltaFromTop: preTopPx - matchedChild.top
+            };
+          }
+        }
+      });
+    }
+
+    return snapshots;
+  }
+
+  function buildOverlayEffectiveHeightMap(sheetEl, anchorSnapshots) {
+    const effectiveHeights = new Map();
+    const metrics = measureSheetMetrics(sheetEl);
+    const overlayEl = sheetEl ? sheetEl.querySelector('.pnj-signature-overlay') : null;
+
+    if (metrics && overlayEl && metrics.contentEl) {
+      const stampHeightPx = Math.round(SLOT_HEIGHT_MM * metrics.pxPerMm);
+      const children = Array.prototype.slice.call(metrics.contentEl.children || []);
+      let lastContentEl = null;
+
+      for (let i = children.length - 1; i >= 0; i--) {
+        const rect = children[i].getBoundingClientRect();
+
+        if (rect.height > 0) {
+          lastContentEl = children[i];
+          break;
+        }
+      }
+
+      const lastContentTop = lastContentEl
+        ? (lastContentEl.getBoundingClientRect().top - metrics.sheetRect.top) / metrics.renderScale
+        : 0;
+
+      overlayEl.querySelectorAll('[data-positioned-slot]').forEach(function (slotEl) {
+        const slotNum = slotEl.getAttribute('data-positioned-slot') || '';
+        const yOffsetVal = parseFloat(slotEl.getAttribute('data-slot-y-offset'));
+
+        if (Number.isFinite(yOffsetVal)) {
+          const slotHeightPx = slotEl.offsetHeight || stampHeightPx;
+
+          if (yOffsetVal < 0 && anchorSnapshots && anchorSnapshots[slotNum]) {
+            const snap = anchorSnapshots[slotNum];
+
+            if (snap.el && sheetEl.contains(snap.el)) {
+              const requiredHeight = snap.deltaFromTop + slotHeightPx;
+              const prevHeight = effectiveHeights.get(snap.el) || 0;
+
+              if (requiredHeight > prevHeight) {
+                effectiveHeights.set(snap.el, requiredHeight);
+              }
+            }
+          } else if (yOffsetVal >= 0 && yOffsetVal <= 60 && lastContentEl) {
+            const slotTopPx = metrics.contentBottomPx + (yOffsetVal * metrics.pxPerMm);
+            const requiredHeight = (slotTopPx + slotHeightPx) - lastContentTop;
+            const prevHeight = effectiveHeights.get(lastContentEl) || 0;
+
+            if (requiredHeight > prevHeight) {
+              effectiveHeights.set(lastContentEl, requiredHeight);
+            }
+          }
+        }
+      });
+    }
+
+    return effectiveHeights;
+  }
+
+  function repositionOverlaySlots(sheetEl, options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const pageBreakSafe = Boolean(opts.pageBreakSafe);
+    const minSpacerPx = Number(opts.minSpacerPx) || 0;
+    const anchorSnapshots = opts.anchorSnapshots && typeof opts.anchorSnapshots === 'object' ? opts.anchorSnapshots : null;
+    const overlayEl = sheetEl ? sheetEl.querySelector('.pnj-signature-overlay') : null;
+    const spacerEl = sheetEl ? sheetEl.querySelector('.pnj-signature-flow-spacer') : null;
+    const metrics = measureSheetMetrics(sheetEl);
+    let result = null;
+
+    if (metrics && overlayEl) {
+      const slotWidthPx = Math.round(SLOT_WIDTH_MM * metrics.pxPerMm);
+      const stampHeightPx = Math.round(SLOT_HEIGHT_MM * metrics.pxPerMm);
+      const pageHeightPx = (metrics.sheetWidthPx * PAGE_HEIGHT_MM) / PAGE_WIDTH_MM;
+      const topMarginPx = (TOP_MARGIN_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+      const bottomGuardPx = (BOTTOM_GUARD_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+      const slotEls = Array.prototype.slice.call(overlayEl.querySelectorAll('[data-positioned-slot]'));
+      const items = [];
+
+      slotEls.forEach(function (slotEl) {
+        const slotNum = slotEl.getAttribute('data-positioned-slot') || '';
+        const xVal = parseFloat(slotEl.getAttribute('data-slot-x'));
+        const yOffsetVal = parseFloat(slotEl.getAttribute('data-slot-y-offset'));
+
+        if (Number.isFinite(xVal) && Number.isFinite(yOffsetVal)) {
+          slotEl.style.width = slotWidthPx + 'px';
+
+          const stampEl = slotEl.querySelector('[data-ttd-slot]');
+
+          if (stampEl) {
+            stampEl.style.height = stampHeightPx + 'px';
+          }
+
+          const leftPx = Math.max(0, Math.min(xVal * metrics.sheetWidthPx, metrics.sheetWidthPx - slotWidthPx));
+          let topPx = metrics.contentBottomPx + (yOffsetVal * metrics.pxPerMm);
+
+          if (pageBreakSafe && anchorSnapshots && yOffsetVal < 0 && anchorSnapshots[slotNum]) {
+            const snap = anchorSnapshots[slotNum];
+
+            if (snap.el && sheetEl.contains(snap.el)) {
+              const postRect = snap.el.getBoundingClientRect();
+              const postTop = (postRect.top - metrics.sheetRect.top) / metrics.renderScale;
+              topPx = postTop + snap.deltaFromTop;
+            }
+          }
+
+          topPx = Math.max(0, topPx);
+
+          slotEl.style.left = leftPx + 'px';
+          slotEl.style.top = topPx + 'px';
+
+          const blockHeightPx = slotEl.offsetHeight || stampHeightPx;
+
+          items.push({
+            el: slotEl,
+            leftPx: leftPx,
+            topPx: topPx,
+            heightPx: blockHeightPx
+          });
+        }
+      });
+
+      if (pageBreakSafe && items.length > 0) {
+        items.sort(function (a, b) {
+          return a.topPx - b.topPx;
+        });
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+
+          if (item.heightPx < pageHeightPx * 0.85) {
+            const startPage = Math.max(0, Math.floor(item.topPx / pageHeightPx));
+            const pageBottomLimit = (startPage + 1) * pageHeightPx - bottomGuardPx;
+
+            if (item.topPx + item.heightPx > pageBottomLimit) {
+              let rowStart = i;
+
+              while (
+                rowStart > 0
+                && Math.abs(item.topPx - items[rowStart - 1].topPx) <= 24
+                && Math.max(0, Math.floor(items[rowStart - 1].topPx / pageHeightPx)) === startPage
+              ) {
+                rowStart -= 1;
+              }
+
+              const rowTopPx = items[rowStart].topPx;
+              const nextPageTop = (startPage + 1) * pageHeightPx + topMarginPx;
+              const pushPx = Math.ceil(nextPageTop - rowTopPx);
+
+              if (pushPx > 0) {
+                for (let j = rowStart; j < items.length; j++) {
+                  items[j].topPx += pushPx;
+                  items[j].el.style.top = items[j].topPx + 'px';
+                }
+              }
+            }
+          }
+        }
+      }
+
+      let maxSlotBottomPx = metrics.contentBottomPx;
+
+      items.forEach(function (item) {
+        const bottomPx = item.topPx + item.heightPx;
+
+        if (bottomPx > maxSlotBottomPx) {
+          maxSlotBottomPx = bottomPx;
+        }
+      });
+
+      if (spacerEl) {
+        const extraFromSlots = maxSlotBottomPx > metrics.contentBottomPx
+          ? Math.ceil(maxSlotBottomPx - metrics.contentBottomPx) + 14
+          : 0;
+        const finalSpacerPx = Math.max(minSpacerPx, extraFromSlots);
+
+        spacerEl.style.height = finalSpacerPx + 'px';
+      }
+
+      result = {
+        sheetWidthPx: metrics.sheetWidthPx,
+        contentBottomPx: metrics.contentBottomPx,
+        pxPerMm: metrics.pxPerMm,
+        maxSlotBottomPx: maxSlotBottomPx
+      };
+    } else if (spacerEl && minSpacerPx > 0) {
+      spacerEl.style.height = minSpacerPx + 'px';
+    }
+
+    return result;
+  }
+
   function renderIntoSheet(sheetEl, bodyHtml, valuesMap, options) {
     const sheetElement = resolveElement(sheetEl);
+    const opts = options && typeof options === 'object' ? options : {};
 
     if (sheetElement) {
+      const ownerDoc = sheetElement.ownerDocument || document;
       const bodyContainer = sheetElement.querySelector('.pnj-letter-body');
       const targetContainer = bodyContainer ? bodyContainer : sheetElement;
-      const renderedHtml = replaceTags(bodyHtml, valuesMap, options);
+      const existingOverlay = sheetElement.querySelector('.pnj-signature-overlay');
 
-      targetContainer.innerHTML = renderedHtml;
+      if (existingOverlay) {
+        existingOverlay.remove();
+      }
+
+      const signatureSlots = Array.isArray(opts.signatureSlots) ? opts.signatureSlots : [];
+      const useOverlayLayout = Boolean(opts.useOverlayLayout) || hasPositionedSlots(signatureSlots);
+
+      if (useOverlayLayout) {
+        const renderedHtml = replaceTags(bodyHtml, valuesMap, {
+          isPreview: Boolean(opts.isPreview),
+          slotSigners: opts.slotSigners || null,
+          stripSignatureTags: true
+        });
+
+        targetContainer.innerHTML = '';
+
+        const contentWrap = ownerDoc.createElement('div');
+        contentWrap.className = 'pnj-letter-content';
+        contentWrap.innerHTML = renderedHtml;
+
+        const spacerEl = ownerDoc.createElement('div');
+        spacerEl.className = 'pnj-signature-flow-spacer';
+
+        targetContainer.appendChild(contentWrap);
+        targetContainer.appendChild(spacerEl);
+
+        const overlayEl = ownerDoc.createElement('div');
+        overlayEl.className = 'pnj-signature-overlay';
+
+        signatureSlots.forEach(function (slotItem, index) {
+          if (slotItem && isFiniteNumber(slotItem.x) && isFiniteNumber(slotItem.y_offset)) {
+            overlayEl.appendChild(createPositionedSlotElement(ownerDoc, slotItem, index, opts));
+          }
+        });
+
+        sheetElement.appendChild(overlayEl);
+
+        repositionOverlaySlots(sheetElement, {
+          pageBreakSafe: false,
+          minSpacerPx: Number(opts.minSpacerPx) || 0
+        });
+      } else {
+        const renderedHtml = replaceTags(bodyHtml, valuesMap, opts);
+
+        targetContainer.innerHTML = renderedHtml;
+      }
     }
 
     return sheetElement;
@@ -474,14 +978,16 @@
 
   // Heuristik page-break: blok di bawah 85% tinggi halaman digeser ke halaman berikutnya jika terpotong;
   // blok lebih besar dipecah per tabel atau per elemen anak.
-  function processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin) {
+  function processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap) {
     const sheetRect = targetEl.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
     const elHeight = rect.height;
+    const mappedHeight = effectiveHeightMap && effectiveHeightMap.has(el) ? effectiveHeightMap.get(el) : 0;
+    const effectiveHeight = mappedHeight > elHeight ? mappedHeight : elHeight;
 
-    if (elHeight > 0 && elHeight < pageHeightPx * 0.85) {
+    if (effectiveHeight > 0 && effectiveHeight < pageHeightPx * 0.85) {
       const elTop = rect.top - sheetRect.top;
-      const elBottom = rect.bottom - sheetRect.top;
+      const elBottom = elTop + effectiveHeight;
       const startPage = Math.max(0, Math.floor(elTop / pageHeightPx));
       const pageBottomLimit = (startPage + 1) * pageHeightPx - bottomGuardPx;
 
@@ -501,15 +1007,45 @@
         const children = Array.prototype.slice.call(el.children || []);
 
         children.forEach(function (child) {
-          processBlockForPageBreaks(child, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin);
+          processBlockForPageBreaks(child, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap);
         });
+      }
+    }
+  }
+
+  function applyContentPageBreakAvoidance(targetEl, pageHeightPx, targetWin, effectiveHeightMap) {
+    const hasEffectiveHeights = Boolean(effectiveHeightMap && effectiveHeightMap.size > 0);
+
+    if (targetEl.scrollHeight > pageHeightPx + 2 || hasEffectiveHeights) {
+      const contentEl = targetEl.querySelector('.pnj-letter-content') || targetEl.querySelector('.pnj-letter-body') || targetEl;
+      const candidates = Array.prototype.slice.call(contentEl.children);
+      const topMarginPx = (TOP_MARGIN_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+      const bottomGuardPx = (BOTTOM_GUARD_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+      const activeWin = targetWin || window;
+
+      candidates.forEach(function (el) {
+        processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap);
+      });
+    }
+  }
+
+  function applyFooterPageBreakAvoidance(targetEl, pageHeightPx, targetWin) {
+    if (targetEl.scrollHeight > pageHeightPx + 2) {
+      const footerEl = targetEl.querySelector('.pnj-letter-footer');
+
+      if (footerEl) {
+        const topMarginPx = (TOP_MARGIN_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+        const bottomGuardPx = (BOTTOM_GUARD_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+        const activeWin = targetWin || window;
+
+        processBlockForPageBreaks(footerEl, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin);
       }
     }
   }
 
   function applyPageBreakAvoidance(targetEl, pageHeightPx, targetWin) {
     if (targetEl.scrollHeight > pageHeightPx + 2) {
-      const bodyEl = targetEl.querySelector('.pnj-letter-body') || targetEl;
+      const bodyEl = targetEl.querySelector('.pnj-letter-content') || targetEl.querySelector('.pnj-letter-body') || targetEl;
       const footerEl = targetEl.querySelector('.pnj-letter-footer');
       const candidates = Array.prototype.slice.call(bodyEl.children);
 
@@ -517,8 +1053,8 @@
         candidates.push(footerEl);
       }
 
-      const topMarginPx = (16 / 297) * pageHeightPx;
-      const bottomGuardPx = (10 / 297) * pageHeightPx;
+      const topMarginPx = (TOP_MARGIN_MM / PAGE_HEIGHT_MM) * pageHeightPx;
+      const bottomGuardPx = (BOTTOM_GUARD_MM / PAGE_HEIGHT_MM) * pageHeightPx;
       const activeWin = targetWin || window;
 
       candidates.forEach(function (el) {
@@ -625,9 +1161,26 @@
       await waitForAssets(iframeDoc.body, iframeDoc);
 
       const captureWidth = targetEl.offsetWidth || 794;
-      const pageHeightPx = (captureWidth * 297) / 210;
+      const pageHeightPx = (captureWidth * PAGE_HEIGHT_MM) / PAGE_WIDTH_MM;
+      const hasOverlay = Boolean(targetEl.querySelector('.pnj-signature-overlay [data-positioned-slot]'));
 
-      applyPageBreakAvoidance(targetEl, pageHeightPx, iframeWin);
+      if (hasOverlay) {
+        repositionOverlaySlots(targetEl, {
+          pageBreakSafe: false
+        });
+
+        const anchorSnapshots = captureOverlayAnchors(targetEl);
+        const effectiveHeightMap = buildOverlayEffectiveHeightMap(targetEl, anchorSnapshots);
+
+        applyContentPageBreakAvoidance(targetEl, pageHeightPx, iframeWin, effectiveHeightMap);
+        repositionOverlaySlots(targetEl, {
+          pageBreakSafe: true,
+          anchorSnapshots: anchorSnapshots
+        });
+        applyFooterPageBreakAvoidance(targetEl, pageHeightPx, iframeWin);
+      } else {
+        applyPageBreakAvoidance(targetEl, pageHeightPx, iframeWin);
+      }
 
       const captureHeight = Math.max(targetEl.offsetHeight, targetEl.scrollHeight, Math.ceil(pageHeightPx));
 
@@ -698,6 +1251,9 @@
   window.PnjLetterRenderer = {
     replaceTags: replaceTags,
     renderIntoSheet: renderIntoSheet,
+    repositionOverlaySlots: repositionOverlaySlots,
+    measureSheetMetrics: measureSheetMetrics,
+    hasPositionedSlots: hasPositionedSlots,
     generatePdfBlob: generatePdfBlob,
     generatePdfWithSlots: generatePdfWithSlots,
     formatIndonesianDate: formatIndonesianDate

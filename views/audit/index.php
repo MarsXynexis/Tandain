@@ -11,6 +11,7 @@ $actionLabels = [
     'DOCUMENT_SIGNED' => 'Dokumen Ditandatangani',
     'TRIAGE_ASSIGNED' => 'Disposisi Tata Usaha',
     'REJECTED' => 'Pengajuan Ditolak',
+    'PASSPHRASE_FAILED' => 'Passphrase Sertifikat Salah',
     'DOCUMENT_CANCELLED' => 'Dokumen Dibatalkan',
     'CANCELLED' => 'Dokumen Dibatalkan',
 ];
@@ -23,6 +24,7 @@ $badgeClasses = [
     'DOCUMENT_SIGNED' => 'bg-[#dcfce7] text-[#15803d] border-[#bbf7d0]',
     'TRIAGE_ASSIGNED' => 'bg-[#dceafe] text-[#1d4ed8] border-[#bfdbfe]',
     'REJECTED' => 'bg-[#fee2e2] text-[#b91c1c] border-[#fecaca]',
+    'PASSPHRASE_FAILED' => 'bg-[#fef3c7] text-[#b45309] border-[#fde68a]',
     'DOCUMENT_CANCELLED' => 'bg-surface-container text-on-surface-variant border-outline-variant',
     'CANCELLED' => 'bg-surface-container text-on-surface-variant border-outline-variant',
 ];

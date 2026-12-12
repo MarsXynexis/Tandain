@@ -25,7 +25,7 @@
           <div class="mt-2 text-xs text-on-surface-variant">
             <p class="font-semibold mb-1">Ketentuan passphrase:</p>
             <ul class="list-disc pl-5 space-y-0.5">
-              <li>Minimal 4 karakter (dapat berupa PIN angka maupun kombinasi huruf)</li>
+              <li>Minimal 8 karakter (kombinasi huruf dan angka disarankan)</li>
               <li>Menerbitkan sertifikat baru otomatis mencabut sertifikat aktif sebelumnya</li>
             </ul>
           </div>
@@ -39,7 +39,7 @@
           <label class="font-label-md text-label-md font-semibold text-on-surface-variant" for="passphrase">Passphrase</label>
 
           <div class="relative">
-            <input class="h-10 w-full rounded-lg border border-outline-variant bg-white pl-3 pr-10 text-sm text-primary placeholder:text-on-surface-variant/50 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary" id="passphrase" name="passphrase" placeholder="Minimal 4 karakter" type="password" minlength="4" autocomplete="new-password" required>
+            <input class="h-10 w-full rounded-lg border border-outline-variant bg-white pl-3 pr-10 text-sm text-primary placeholder:text-on-surface-variant/50 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary" id="passphrase" name="passphrase" placeholder="Minimal 8 karakter" type="password" minlength="8" autocomplete="new-password" required>
             <button type="button" data-toggle-password="passphrase" class="absolute inset-y-0 right-0 flex items-center px-3 text-on-surface-variant hover:text-primary transition" aria-label="Tampilkan passphrase">
               <span class="material-symbols-outlined text-[18px]">visibility</span>
             </button>
@@ -50,7 +50,7 @@
           <label class="font-label-md text-label-md font-semibold text-on-surface-variant" for="passphrase-confirmation">Konfirmasi Passphrase</label>
 
           <div class="relative">
-            <input class="h-10 w-full rounded-lg border border-outline-variant bg-white pl-3 pr-10 text-sm text-primary placeholder:text-on-surface-variant/50 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary" id="passphrase-confirmation" name="passphrase_confirmation" placeholder="Ulangi passphrase" type="password" minlength="4" autocomplete="new-password" required>
+            <input class="h-10 w-full rounded-lg border border-outline-variant bg-white pl-3 pr-10 text-sm text-primary placeholder:text-on-surface-variant/50 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary" id="passphrase-confirmation" name="passphrase_confirmation" placeholder="Ulangi passphrase" type="password" minlength="8" autocomplete="new-password" required>
             <button type="button" data-toggle-password="passphrase-confirmation" class="absolute inset-y-0 right-0 flex items-center px-3 text-on-surface-variant hover:text-primary transition" aria-label="Tampilkan konfirmasi passphrase">
               <span class="material-symbols-outlined text-[18px]">visibility</span>
             </button>
