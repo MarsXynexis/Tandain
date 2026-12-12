@@ -95,6 +95,7 @@ class VerificationController extends Controller
         $fileSize = (int) ($file['size'] ?? 0);
         $tmpPath = $file['tmp_name'] ?? '';
 
+        // Validasi berlapis: ukuran file, MIME type dari finfo, serta magic bytes %PDF-.
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $uploadStatus === UPLOAD_ERR_NO_FILE) {
             $data['upload_error'] = 'Pilih berkas PDF terlebih dahulu.';
         } elseif (in_array($uploadStatus, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $fileSize > self::MAX_SIZE) {
@@ -129,6 +130,7 @@ class VerificationController extends Controller
                     $document = $documentModel->verifyDocument($uploadedHash);
                     $expectedHash = !empty($document['final_sha256_hash']) ? (string) $document['final_sha256_hash'] : '';
 
+                    // Gunakan hash_equals untuk perbandingan hash SHA-256 yang aman terhadap timing attack.
                     $isValid = $document
                         && $this->isCompletedWithAllSignatures($document)
                         && $expectedHash !== ''
@@ -262,6 +264,11 @@ class VerificationController extends Controller
         ];
     }
 
+    /**
+     * Memverifikasi tanda tangan kriptografi RSA-SHA256 milik satu penandatangan.
+     * Payload diikat ke document_id, signer_id, serial sertifikat, dan initial_sha256_hash
+     * (hash PDF asli sebelum pembubuhan stempel visual mengubah binary PDF).
+     */
     private function verifySignerCrypto(array $document, array $signer): bool
     {
         $verified = false;
@@ -318,6 +325,11 @@ class VerificationController extends Controller
         return $verified;
     }
 
+    /**
+     * Menentukan status akhir verifikasi dokumen berdasarkan prioritas keparahan:
+     * error (tanda tangan RSA tidak valid) > warning (sertifikat dicabut/kedaluwarsa/belum berlaku)
+     * > expired (dokumen melewati batas tanggal expires_at) > success.
+     */
     private function evaluateDocumentVerification(array $document): array
     {
         $signers = is_array($document['signers'] ?? null) ? $document['signers'] : [];

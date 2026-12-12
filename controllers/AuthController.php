@@ -73,6 +73,7 @@ class AuthController extends Controller
         $requestState = $_GET['state'] ?? '';
         $code = $_GET['code'] ?? '';
 
+        // State OAuth2 bersifat sekali pakai (langsung dihapus) untuk mencegah serangan CSRF/replay pada callback.
         unset($_SESSION['google_oauth_state']);
 
         if (isset($_SESSION['user'])) {
@@ -85,6 +86,7 @@ class AuthController extends Controller
                 $googleUser = $provider->getResourceOwner($token);
                 $email = strtolower(trim((string) $googleUser->getEmail()));
 
+                // Kebijakan sistem: login Google hanya diizinkan untuk akun civitas yang sudah terdaftar dan ACTIVE.
                 $userModel = $this->model('User');
                 $user = $userModel->findByEmail($email);
 
@@ -120,6 +122,9 @@ class AuthController extends Controller
         $this->redirect($redirectUrl);
     }
 
+    /**
+     * Membuat sesi login baru dengan regenerasi session ID dan rotasi token CSRF untuk mencegah session fixation.
+     */
     private function establishUserSession($user)
     {
         session_regenerate_id(true);

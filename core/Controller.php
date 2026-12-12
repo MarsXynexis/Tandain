@@ -23,6 +23,10 @@ class Controller
         exit;
     }
 
+    /**
+     * Sinkronkan ulang data session dari database pada tiap request terautentikasi
+     * agar perubahan peran/jabatan atau status SUSPENDED langsung berlaku tanpa menunggu logout.
+     */
     protected function refreshAuthenticatedUser()
     {
         $isAuthenticated = false;

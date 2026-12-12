@@ -123,6 +123,7 @@ class DocumentController extends Controller
         $nextSeqForRetry = null;
         $documentModel = $this->model('Document');
 
+        // Cegah duplikasi nomor surat jika ada pengajuan bersamaan; kembalikan next_seq agar client bisa generate ulang PDF tanpa refresh.
         if ($errorMessage === '' && $submissionMode === 'template' && $template && $submittedDocumentNumber !== '' && !empty($documentModel->isDocumentNumberTaken($submittedDocumentNumber))) {
             $errorMessage = 'Nomor surat baru saja digunakan pengajuan lain. Kirim ulang untuk memperbarui nomor surat.';
             $nextSeqForRetry = $documentModel->getNextDocumentSequence();
@@ -190,6 +191,7 @@ class DocumentController extends Controller
 
                         $redirectUrl = '/Tandain/document';
                     } elseif ($submissionMode === 'template') {
+                        // Jika seluruh slot {{kolom_ttd_n}} terpetakan ke jumlah penandatangan, langsung aktifkan dokumen tanpa lewat halaman atur posisi manual.
                         $autoPositions = json_decode((string) ($_POST['auto_positions'] ?? '[]'), true);
                         $autoCount = is_array($autoPositions) ? count($autoPositions) : 0;
 

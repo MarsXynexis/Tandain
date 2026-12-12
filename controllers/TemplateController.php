@@ -303,6 +303,7 @@ class TemplateController extends Controller
 
         $rowCount = max(count($fieldNames), count($fieldLabels));
         $allowedTypes = ['text', 'number', 'date', 'textarea', 'select'];
+        // Tag bawaan sistem dan pola kolom_ttd_* dilarang dipakai ulang sebagai field dinamis agar tidak bentrok saat render surat.
         $reservedKeys = [
             'nama_lengkap',
             'nama',
@@ -392,6 +393,9 @@ class TemplateController extends Controller
         return trim((string) $collapsed, '_');
     }
 
+    /**
+     * Memblokir elemen, atribut event handler (on*), dan skema URI berbahaya pada HTML template untuk mencegah XSS.
+     */
     private function hasUnsafeHtml($htmlContent)
     {
         $unsafe = false;

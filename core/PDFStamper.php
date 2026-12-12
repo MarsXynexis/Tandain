@@ -6,6 +6,8 @@ use setasign\Fpdi\Tcpdf\Fpdi;
 
 class PDFStamper
 {
+    // Seluruh dimensi stempel menggunakan satuan milimeter (mm) agar sinkron dengan FPDI/TCPDF.
+    // Slot referensi DUAL_WIDTH_MM x DUAL_HEIGHT_MM (58x18 mm) juga dipakai oleh frontend positioner.
     private const QR_SIZE_MM = 18.0;
     private const DUAL_QR_SIZE_MM = 16.0;
     private const DUAL_GAP_MM = 2.0;
@@ -14,12 +16,14 @@ class PDFStamper
     private const DUAL_HEIGHT_MM = 18.0;
     private const SIGNATURE_WIDTH_MM = 46.0;
     private const SIGNATURE_HEIGHT_MM = 18.0;
+    // Skala default viewer lama untuk konversi fallback koordinat piksel non-ternormalisasi.
     private const VIEWER_SCALE = 1.3;
 
     public static function describePdfException(Throwable $exception): string
     {
         $message = 'Berkas PDF rusak atau tidak dapat diproses oleh mesin stempel.';
 
+        // Parser FPDI versi gratis tidak mendukung compressed cross-reference stream (PDF 1.5+).
         if ($exception instanceof CrossReferenceException) {
             if ($exception->getCode() === CrossReferenceException::COMPRESSED_XREF) {
                 $message = 'Format PDF ini menggunakan kompresi modern (PDF 1.5+) yang belum didukung mesin stempel. Simpan ulang PDF melalui Print to PDF atau gunakan Template Surat.';
@@ -160,6 +164,7 @@ class PDFStamper
                 throw new InvalidArgumentException('Halaman penempatan stempel tidak tersedia pada PDF.');
             }
 
+            // Impor ulang seluruh halaman sebagai template FPDI karena FPDI tidak memodifikasi PDF in-place.
             for ($page = 1; $page <= $pageCount; $page++) {
                 $templateId = $pdf->importPage($page);
                 $pageSize = $pdf->getTemplateSize($templateId);
@@ -187,6 +192,7 @@ class PDFStamper
                 throw new RuntimeException('PDF hasil stempel gagal disimpan.');
             }
         } catch (Throwable $exception) {
+            // Hapus file output parsial jika proses rendering/penulisan gagal di tengah jalan.
             if (is_file($outputPath)) {
                 @unlink($outputPath);
             }
@@ -222,6 +228,8 @@ class PDFStamper
             throw new RuntimeException('Halaman PDF terlalu kecil untuk memuat stempel.');
         }
 
+        // Koordinat DB mengacu pada pojok kiri-atas slot referensi 58x18 mm.
+        // Tipe stempel yang lebih kecil dipusatkan di dalam slot tersebut lalu di-clamp agar tidak keluar halaman.
         $slotWidth = min(self::DUAL_WIDTH_MM, $pageWidth);
         $slotHeight = min(self::DUAL_HEIGHT_MM, $pageHeight);
         $slotX = max(0.0, min(self::coordinateToMillimeters($coordX, $pageWidth), $pageWidth - $slotWidth));
@@ -256,6 +264,9 @@ class PDFStamper
         }
     }
 
+    /**
+     * Menggambar bingkai tanda tangan bergaya broken-border dengan label atas/bawah yang memutus garis horizontal.
+     */
     private static function drawIpbBox(
         Fpdi $pdf,
         string $signaturePath,
@@ -346,6 +357,7 @@ class PDFStamper
 
     private static function coordinateToMillimeters(float $coordinate, float $pageDimension): float
     {
+        // Nilai <= 1.0 adalah rasio ternormalisasi (0..1) terhadap dimensi halaman; > 1.0 adalah fallback piksel viewer lama.
         if ($coordinate <= 1.0) {
             $millimeters = $coordinate * $pageDimension;
         } else {
