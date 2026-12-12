@@ -858,6 +858,8 @@
     }
   }
 
+  // Memecah tabel yang melewati batas halaman A4 menjadi beberapa tabel berurutan,
+  // sambil mempertahankan lebar kolom awal dan menduplikasi <thead> pada halaman lanjutan.
   function splitTableAcrossPages(tableEl, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin) {
     const ownerDoc = tableEl.ownerDocument || document;
     const colWidths = captureTableColumnWidths(tableEl);
@@ -974,6 +976,8 @@
     }
   }
 
+  // Heuristik page-break: blok di bawah 85% tinggi halaman digeser ke halaman berikutnya jika terpotong;
+  // blok lebih besar dipecah per tabel atau per elemen anak.
   function processBlockForPageBreaks(el, targetEl, pageHeightPx, topMarginPx, bottomGuardPx, activeWin, effectiveHeightMap) {
     const sheetRect = targetEl.getBoundingClientRect();
     const rect = el.getBoundingClientRect();
@@ -1059,6 +1063,8 @@
     }
   }
 
+  // Mengonversi posisi DOM [data-ttd-slot] dari lembar 794px ke koordinat A4 (210x297 mm)
+  // ternormalisasi (0..1) untuk slot 58x18 mm agar selaras dengan PDFStamper di backend.
   function extractSignatureSlots(targetEl, captureWidth, totalPages, targetWin) {
     const slots = [];
     const seen = {};
@@ -1102,6 +1108,8 @@
     return slots;
   }
 
+  // Merender surat di iframe tersembunyi berukuran A4 (794x1123 px) agar layout tidak terpengaruh CSS halaman utama,
+  // mengekstrak posisi slot TTE, lalu memotong hasil html2canvas ke halaman-halaman jsPDF.
   async function generatePdfWithSlots(sheetEl) {
     const sourceEl = resolveElement(sheetEl);
 

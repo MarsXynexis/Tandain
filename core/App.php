@@ -13,6 +13,8 @@ class App
         $isQrVerifyAlias = false;
 
         if (isset($url[0])) {
+            // Alias rute ringkas dan URL verifikasi QR (/verify/{uuid}).
+            // Flag $isQrVerifyAlias memastikan segmen setelah /verify dikirim ke index() sebagai $documentId, bukan nama method.
             if ($url[0] === 'login') {
                 $this->controller = 'AuthController';
                 $this->method = 'index';
@@ -84,6 +86,10 @@ class App
         }
     }
 
+    /**
+     * Hanya izinkan method public yang dideklarasikan langsung di class controller tujuan
+     * agar method utilitas/guard milik base Controller (authCheck, adminCheck, view, dll.) tidak dapat diakses via URL.
+     */
     private function isPublicControllerAction($controller, $methodName)
     {
         $allowed = false;

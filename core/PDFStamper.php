@@ -6,6 +6,8 @@ use setasign\Fpdi\Tcpdf\Fpdi;
 
 class PDFStamper
 {
+    // Seluruh dimensi stempel menggunakan satuan milimeter (mm) agar sinkron dengan FPDI/TCPDF.
+    // Slot referensi SLOT_WIDTH_MM x SLOT_HEIGHT_MM (58x18 mm) juga dipakai oleh frontend positioner.
     private const SLOT_WIDTH_MM = 58.0;
     private const SLOT_HEIGHT_MM = 18.0;
     private const QR_ONLY_SIZE_MM = 18.0;
@@ -17,6 +19,7 @@ class PDFStamper
     {
         $message = 'Berkas PDF rusak atau tidak dapat diproses oleh mesin stempel.';
 
+        // Parser FPDI versi gratis tidak mendukung compressed cross-reference stream (PDF 1.5+).
         if ($exception instanceof CrossReferenceException) {
             if ($exception->getCode() === CrossReferenceException::COMPRESSED_XREF) {
                 $message = 'Format PDF ini menggunakan kompresi modern (PDF 1.5+) yang belum didukung mesin stempel. Simpan ulang PDF melalui Print to PDF atau gunakan Template Surat.';
@@ -159,6 +162,7 @@ class PDFStamper
                 throw new InvalidArgumentException('Halaman penempatan stempel tidak tersedia pada PDF.');
             }
 
+            // Impor ulang seluruh halaman sebagai template FPDI karena FPDI tidak memodifikasi PDF in-place.
             for ($page = 1; $page <= $pageCount; $page++) {
                 $templateId = $pdf->importPage($page);
                 $pageSize = $pdf->getTemplateSize($templateId);
@@ -187,6 +191,7 @@ class PDFStamper
                 throw new RuntimeException('PDF hasil stempel gagal disimpan.');
             }
         } catch (Throwable $exception) {
+            // Hapus file output parsial jika proses rendering/penulisan gagal di tengah jalan.
             if (is_file($outputPath)) {
                 @unlink($outputPath);
             }
@@ -212,6 +217,7 @@ class PDFStamper
             throw new RuntimeException('Halaman PDF terlalu kecil untuk memuat stempel.');
         }
 
+        // Koordinat DB mengacu pada pojok kiri-atas slot referensi 58x18 mm lalu di-clamp agar tidak keluar halaman.
         $x = max(0.0, min(self::coordinateToMillimeters($coordX, $pageWidth), $pageWidth - self::SLOT_WIDTH_MM));
         $y = max(0.0, min(self::coordinateToMillimeters($coordY, $pageHeight), $pageHeight - self::SLOT_HEIGHT_MM));
 

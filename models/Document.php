@@ -119,6 +119,7 @@ class Document
 
             $isFromTemplate = $this->isCreatedFromTemplate($id);
 
+            // Jika dokumen berasal dari template dan sudah punya nomor otomatis, pertahankan nomor tersebut agar tidak tertimpa saat disposisi.
             if ($isFromTemplate) {
                 $sqlUpdate = "UPDATE " . $this->table . " SET triage_handled_by = :admin_id, document_number = COALESCE(NULLIF(document_number, ''), :document_number), is_sequential = :is_sequential, issued_at = CURRENT_TIMESTAMP, expires_at = :expires_at, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = 'PENDING_TRIAGE' RETURNING document_number";
             } else {
@@ -333,6 +334,10 @@ class Document
         return $this->db->single();
     }
 
+    /**
+     * Menghitung nomor urut berikutnya berdasarkan awalan angka terbesar pada document_number.
+     * Catatan: tidak mengunci tabel; keunikan saat pengajuan bersamaan dijaga oleh constraint UNIQUE di DB.
+     */
     public function getNextDocumentSequence()
     {
         $currentYear = (int) date('Y');
@@ -657,6 +662,7 @@ class Document
                     }
                 }
 
+                // Pemohon biasa hanya boleh membatalkan jika belum ada tanda tangan yang masuk; Admin TU boleh membatalkan kapan saja sebelum selesai.
                 if (!$isAdmin && $signedCount > 0) {
                     throw new DomainException('Dokumen tidak dapat dibatalkan karena sudah ada penandatangan yang membubuhkan tanda tangan.');
                 }
@@ -735,6 +741,10 @@ class Document
         return $result;
     }
 
+    /**
+     * Menyimpan koordinat kotak TTE final sekaligus mengaktifkan dokumen ke status IN_PROGRESS
+     * dan membuka giliran penandatangan (urutan pertama untuk sekuensial, atau semua untuk paralel).
+     */
     public function updateSignerPositions($documentId, $positions, $userId, $expectedStatus)
     {
         $result = ['ok' => false, 'message' => 'Gagal menyimpan posisi TTE.'];
@@ -878,6 +888,10 @@ class Document
         return $result;
     }
 
+    /**
+     * Memvalidasi koordinat posisi ternormalisasi (0..1) dan memastikan tidak ada kotak TTE
+     * yang bertumpuk pada halaman yang sama (toleransi irisan > 1.0 mm terhadap slot 58x18 mm).
+     */
     private function validatePositionEntries(array $positions, array $expectedLookup, array $pageSizes): array
     {
         $pageCount = count($pageSizes);

@@ -138,6 +138,7 @@ class DocumentController extends Controller
         $nextSeqForRetry = null;
         $documentModel = $this->model('Document');
 
+        // Cegah duplikasi nomor surat jika ada pengajuan bersamaan; kembalikan next_seq agar client bisa generate ulang PDF tanpa refresh.
         if ($errorMessage === '' && $submissionMode === 'template' && $template && $submittedDocumentNumber !== '' && !empty($documentModel->isDocumentNumberTaken($submittedDocumentNumber))) {
             $errorMessage = 'Nomor surat baru saja digunakan pengajuan lain. Kirim ulang untuk memperbarui nomor surat.';
             $nextSeqForRetry = $documentModel->getNextDocumentSequence();

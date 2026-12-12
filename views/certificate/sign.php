@@ -218,6 +218,8 @@ if (is_string($storedSignaturePath) && preg_match('/\Auploads\/signatures\/[A-Za
         prevMid = null;
       };
 
+      // Sesuaikan resolusi internal kanvas dengan devicePixelRatio agar goresan tetap tajam di layar HiDPI,
+      // sambil mempertahankan gambar yang sudah digores sebelum resize.
       const resizeCanvas = () => {
         const bounds = canvas.getBoundingClientRect();
 
@@ -378,6 +380,7 @@ if (is_string($storedSignaturePath) && preg_match('/\Auploads\/signatures\/[A-Za
         }
       };
 
+      // Memotong area transparan di sekeliling goresan tanda tangan berdasarkan channel alpha (> 10) dengan padding 16px.
       const getCroppedCanvas = (srcCanvas) => {
         const srcCtx = srcCanvas.getContext('2d');
         const width = srcCanvas.width;

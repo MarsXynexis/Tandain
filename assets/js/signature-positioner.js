@@ -3,6 +3,7 @@ function setupSignaturePositioner(config) {
 
   const PDF_URL = config.pdfUrl;
   const SIGNER_IDS = Array.isArray(config.signerIds) ? config.signerIds : [];
+  // Konversi 72 pt/inci ke mm dan dimensi slot referensi 58x18 mm harus sama persis dengan PDFStamper.php.
   const PT_PER_MM = 72 / 25.4;
   const SLOT_WIDTH_MM = 58;
   const SLOT_HEIGHT_MM = 18;
@@ -283,6 +284,7 @@ function setupSignaturePositioner(config) {
     return completed;
   }
 
+  // Fase 1 zoom: ubah ukuran wrapper dan posisi kotak TTE secara proporsional seketika sebelum canvas di-render ulang.
   function resizePage(info) {
     const wrap = info.wrap;
     const oldW = wrap.clientWidth;
@@ -323,6 +325,8 @@ function setupSignaturePositioner(config) {
     refreshOverlapState();
   }
 
+  // Fase 2 zoom: render ulang canvas PDF dengan prioritas halaman terdekat dari tengah viewport;
+  // renderToken membatalkan antrean lama jika pengguna mengubah zoom lagi.
   async function rerenderAll() {
     const token = renderToken;
     const middle = window.innerHeight / 2;
@@ -503,6 +507,7 @@ function setupSignaturePositioner(config) {
       refreshOverlapState();
       showError('Kotak TTE bertumpuk. Geser salah satunya.');
     } else {
+      // Simpan koordinat pojok kiri-atas kotak TTE sebagai rasio ternormalisasi (0..1) terhadap ukuran halaman.
       const data = SIGNER_IDS.map((signerId) => {
         const el = boxes[signerId];
         const p = el.parentElement;

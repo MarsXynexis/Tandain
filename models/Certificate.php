@@ -20,6 +20,9 @@ class Certificate
         return $this->db->resultSet();
     }
 
+    /**
+     * Membuat pasangan kunci RSA-2048 dan mengenkripsi private key dengan passphrase pengguna.
+     */
     public function generateRSA($passphrase): array
     {
         $config = [
@@ -27,6 +30,7 @@ class Certificate
             'private_key_type' => OPENSSL_KEYTYPE_RSA,
         ];
 
+        // Di Windows (Laragon/XAMPP), OpenSSL PHP memerlukan path openssl.cnf eksplisit agar keypair generation tidak gagal.
         $configCandidates = [];
         $envConfig = getenv('OPENSSL_CONF');
 
@@ -87,6 +91,8 @@ class Certificate
         try {
             $this->db->beginTransaction();
 
+            // Kunci baris user untuk mencegah race condition, lalu cabut sertifikat ACTIVE lama
+            // agar setiap pengguna hanya memiliki maksimal satu sertifikat aktif pada satu waktu.
             $this->db->query("SELECT id FROM users WHERE id = :user_id FOR UPDATE");
             $this->db->bind('user_id', $userId);
             $lockedUser = $this->db->single();
