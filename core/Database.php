@@ -19,11 +19,28 @@ class Database
         $this->pass = $env['DB_PASS'] ?? '';
         $this->db_name = $env['DB_NAME'] ?? 'tandain';
         $sslMode = trim($env['DB_SSLMODE'] ?? '');
+        $endpointId = trim($env['DB_ENDPOINT_ID'] ?? '');
+        $isNeonHost = str_ends_with(strtolower($this->host), '.neon.tech');
+
+        if ($isNeonHost) {
+            if ($sslMode === '') {
+                $sslMode = 'require';
+            }
+
+            if ($endpointId === '') {
+                $hostParts = explode('.', $this->host);
+                $endpointId = preg_replace('/-pooler$/', '', $hostParts[0] ?? '');
+            }
+        }
 
         $dsn = "pgsql:host=" . $this->host . ";port=" . $this->port . ";dbname=" . $this->db_name;
 
         if ($sslMode !== '') {
             $dsn .= ";sslmode=" . $sslMode;
+        }
+
+        if ($endpointId !== '') {
+            $dsn .= ";options='endpoint=" . $endpointId . "'";
         }
 
         try {
