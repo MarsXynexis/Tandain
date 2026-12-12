@@ -18,7 +18,18 @@ class Controller
 
     public function redirect($url)
     {
-        header('Location: ' . $url);
+        $targetUrl = $url;
+        $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '/Tandain';
+
+        if ($basePath !== '/Tandain' && is_string($targetUrl)) {
+            if ($targetUrl === '/Tandain') {
+                $targetUrl = $basePath === '' ? '/' : $basePath;
+            } elseif (str_starts_with($targetUrl, '/Tandain/')) {
+                $targetUrl = $basePath . substr($targetUrl, 8);
+            }
+        }
+
+        header('Location: ' . $targetUrl);
 
         exit;
     }

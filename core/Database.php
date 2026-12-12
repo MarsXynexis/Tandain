@@ -18,8 +18,13 @@ class Database
         $this->user = $env['DB_USER'] ?? 'postgres';
         $this->pass = $env['DB_PASS'] ?? '';
         $this->db_name = $env['DB_NAME'] ?? 'tandain';
+        $sslMode = trim($env['DB_SSLMODE'] ?? '');
 
         $dsn = "pgsql:host=" . $this->host . ";port=" . $this->port . ";dbname=" . $this->db_name;
+
+        if ($sslMode !== '') {
+            $dsn .= ";sslmode=" . $sslMode;
+        }
 
         try {
             $this->dbh = new PDO($dsn, $this->user, $this->pass);

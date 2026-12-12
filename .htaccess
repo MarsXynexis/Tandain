@@ -1,6 +1,7 @@
 Options -Multiviews -Indexes
 RewriteEngine On
-RewriteBase /Tandain/
+
+RewriteRule ^Tandain(?:/(.*))?$ $1 [L]
 
 RewriteRule (^|/)\. - [F,L]
 RewriteRule ^(database|core|controllers|models|views|vendor)/ - [F,L]
