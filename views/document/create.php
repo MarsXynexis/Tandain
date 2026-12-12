@@ -1516,7 +1516,7 @@ $requesterEmail = $user['email'] ?? '-';
       if (ME.canSign) {
         addSigner(ME);
       } else {
-        showError('Akun Anda harus aktif dan memiliki sertifikat TTE yang masih berlaku.');
+        showError('Akun Anda harus memiliki sertifikat TTE yang masih berlaku.');
       }
     });
 
