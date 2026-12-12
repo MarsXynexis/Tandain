@@ -2,6 +2,7 @@
 
 class Database
 {
+    private static $sharedDbh = null;
     private $host;
     private $port;
     private $user;
@@ -12,42 +13,47 @@ class Database
 
     public function __construct()
     {
-        $env = parse_ini_file('.env');
-        $this->host = $env['DB_HOST'] ?? 'localhost';
-        $this->port = $env['DB_PORT'] ?? '5432';
-        $this->user = $env['DB_USER'] ?? 'postgres';
-        $this->pass = $env['DB_PASS'] ?? '';
-        $this->db_name = $env['DB_NAME'] ?? 'tandain';
-        $sslMode = trim($env['DB_SSLMODE'] ?? '');
-        $endpointId = trim($env['DB_ENDPOINT_ID'] ?? '');
-        $isNeonHost = str_ends_with(strtolower($this->host), '.neon.tech');
+        if (self::$sharedDbh !== null) {
+            $this->dbh = self::$sharedDbh;
+        } else {
+            $env = parse_ini_file('.env');
+            $this->host = $env['DB_HOST'] ?? 'localhost';
+            $this->port = $env['DB_PORT'] ?? '5432';
+            $this->user = $env['DB_USER'] ?? 'postgres';
+            $this->pass = $env['DB_PASS'] ?? '';
+            $this->db_name = $env['DB_NAME'] ?? 'tandain';
+            $sslMode = trim($env['DB_SSLMODE'] ?? '');
+            $endpointId = trim($env['DB_ENDPOINT_ID'] ?? '');
+            $isNeonHost = str_ends_with(strtolower($this->host), '.neon.tech');
 
-        if ($isNeonHost) {
-            if ($sslMode === '') {
-                $sslMode = 'require';
+            if ($isNeonHost) {
+                if ($sslMode === '') {
+                    $sslMode = 'require';
+                }
+
+                if ($endpointId === '') {
+                    $hostParts = explode('.', $this->host);
+                    $endpointId = preg_replace('/-pooler$/', '', $hostParts[0] ?? '');
+                }
             }
 
-            if ($endpointId === '') {
-                $hostParts = explode('.', $this->host);
-                $endpointId = preg_replace('/-pooler$/', '', $hostParts[0] ?? '');
+            $dsn = "pgsql:host=" . $this->host . ";port=" . $this->port . ";dbname=" . $this->db_name;
+
+            if ($sslMode !== '') {
+                $dsn .= ";sslmode=" . $sslMode;
             }
-        }
 
-        $dsn = "pgsql:host=" . $this->host . ";port=" . $this->port . ";dbname=" . $this->db_name;
+            if ($endpointId !== '') {
+                $dsn .= ";options='endpoint=" . $endpointId . "'";
+            }
 
-        if ($sslMode !== '') {
-            $dsn .= ";sslmode=" . $sslMode;
-        }
-
-        if ($endpointId !== '') {
-            $dsn .= ";options='endpoint=" . $endpointId . "'";
-        }
-
-        try {
-            $this->dbh = new PDO($dsn, $this->user, $this->pass);
-            $this->dbh->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        } catch (PDOException $e) {
-            die($e->getMessage());
+            try {
+                self::$sharedDbh = new PDO($dsn, $this->user, $this->pass);
+                self::$sharedDbh->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                $this->dbh = self::$sharedDbh;
+            } catch (PDOException $e) {
+                die($e->getMessage());
+            }
         }
     }
 
