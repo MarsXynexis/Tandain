@@ -12,8 +12,8 @@ class PDFStamper
     private const SLOT_HEIGHT_MM = 18.0;
     private const QR_ONLY_SIZE_MM = 18.0;
     private const DUAL_QR_SIZE_MM = 16.0;
-    private const CAPTION_FONT_PT = 5.2;
-    private const CAPTION_LINE_HEIGHT_MM = 2.3;
+    private const CAPTION_FONT_PT = 4.6;
+    private const CAPTION_LINE_HEIGHT_MM = 1.9;
 
     public static function describePdfException(Throwable $exception): string
     {
@@ -266,8 +266,8 @@ class PDFStamper
                 'L'
             );
         } elseif ($stampType === 'SIGNATURE_ONLY') {
-            self::drawSignatureImage($pdf, $signaturePath, $x + 6.0, $y, 46.0, 12.5);
-            self::drawCaptionLines($pdf, $x + 6.0, $y + 13.0, 46.0, $standardLines, 'C');
+            self::drawSignatureImage($pdf, $signaturePath, $x + 6.0, $y, 46.0, 15.0);
+            self::drawCaptionLines($pdf, $x + 6.0, $y + 14.2, 46.0, $standardLines, 'C');
         } else {
             self::drawQrCode($pdf, $verificationUrl, $x, $y + 1.0, self::DUAL_QR_SIZE_MM);
 
@@ -275,8 +275,8 @@ class PDFStamper
             $pdf->SetLineWidth(0.6);
             $pdf->Line($x + 18.0, $y + 1.0, $x + 18.0, $y + 17.0);
 
-            self::drawSignatureImage($pdf, $signaturePath, $x + 20.0, $y, 38.0, 12.0);
-            self::drawCaptionLines($pdf, $x + 20.0, $y + 12.6, 38.0, $standardLines, 'L');
+            self::drawSignatureImage($pdf, $signaturePath, $x + 20.0, $y, 38.0, 15.0);
+            self::drawCaptionLines($pdf, $x + 20.0, $y + 14.2, 38.0, $standardLines, 'L');
         }
     }
 

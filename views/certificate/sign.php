@@ -59,12 +59,12 @@ if (is_string($storedSignaturePath) && preg_match('/\Auploads\/signatures\/[A-Za
 
               <span class="w-[3px] self-stretch my-0.5 rounded-full bg-[#004B87] shrink-0" aria-hidden="true"></span>
 
-              <div class="flex min-w-0 flex-1 flex-col justify-between gap-1">
-                <div class="flex h-[52px] items-center justify-center overflow-hidden">
+              <div class="relative min-w-0 flex-1 self-stretch">
+                <div class="absolute inset-x-0 top-0 bottom-[13px] flex items-center justify-center overflow-hidden">
                   <img id="signed-signature-preview" class="max-h-full max-w-full object-contain" <?= $hasActiveSignature ? 'src="' . htmlspecialchars($signaturePreviewUrl, ENT_QUOTES, 'UTF-8') . '"' : ''; ?> alt="Pratinjau tanda tangan pada stempel">
                 </div>
 
-                <div class="text-left leading-tight text-[9px] text-slate-600">
+                <div class="absolute inset-x-0 bottom-0 text-left text-[8px] leading-[9px] text-slate-600">
                   <p class="truncate">Ditandatangani secara elektronik</p>
                   <p class="truncate">Tandain PNJ &middot; <?= htmlspecialchars(formatTanggalIndo(time(), 'datetime'), ENT_QUOTES, 'UTF-8'); ?></p>
                 </div>

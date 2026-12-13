@@ -596,8 +596,8 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
                             const slotHeightPx = Math.min(18 * pxPerMm, viewport.height);
                             const slotLeft = Math.max(0, Math.min(Math.max(0, Math.min(1, signer.x)) * viewport.width, viewport.width - slotWidthPx));
                             const slotTop = Math.max(0, Math.min(Math.max(0, Math.min(1, signer.y)) * viewport.height, viewport.height - slotHeightPx));
-                            const captionFontPx = Math.max(5.5, 5.2 * (viewport.scale * 96 / 72));
-                            const captionLineHeightPx = 2.3 * pxPerMm;
+                            const captionFontPx = Math.max(5, 4.6 * (viewport.scale * 96 / 72));
+                            const captionLineHeightPx = 1.9 * pxPerMm;
 
                             marker.className = 'absolute z-10 overflow-hidden bg-transparent';
                             marker.style.width = `${slotWidthPx}px`;
@@ -730,8 +730,8 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
                                     'left'
                                 ));
                             } else if (signatureOnly) {
-                                marker.appendChild(makeSignatureArea(6, 0, 46, 12.5));
-                                marker.appendChild(makeCaptionBlock(standardLines, 6, 13, 46, 'center'));
+                                marker.appendChild(makeSignatureArea(6, 0, 46, 15));
+                                marker.appendChild(makeCaptionBlock(standardLines, 6, 14.2, 46, 'center'));
                             } else {
                                 const qrImage = document.createElement('img');
                                 qrImage.src = qrUrl;
@@ -745,8 +745,8 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
 
                                 marker.appendChild(qrImage);
                                 marker.appendChild(makeDividerBar(18));
-                                marker.appendChild(makeSignatureArea(20, 0, 38, 12));
-                                marker.appendChild(makeCaptionBlock(standardLines, 20, 12.6, 38, 'left'));
+                                marker.appendChild(makeSignatureArea(20, 0, 38, 15));
+                                marker.appendChild(makeCaptionBlock(standardLines, 20, 14.2, 38, 'left'));
                             }
 
                             pageWrapper.appendChild(marker);
