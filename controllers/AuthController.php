@@ -13,6 +13,7 @@ class AuthController extends Controller
             $data['error'] = '';
             $data['username'] = '';
             $data['csrf_token'] = $this->getCsrfToken();
+            $data['turnstile_site_key'] = $this->getTurnstileKeys()['site_key'];
 
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $username = trim($_POST['username'] ?? $_POST['email'] ?? '');
@@ -25,6 +26,8 @@ class AuthController extends Controller
                     $data['error'] = 'Sesi formulir tidak valid. Silakan muat ulang halaman.';
                 } elseif (empty($username) || empty($password)) {
                     $data['error'] = 'Data tidak boleh kosong.';
+                } elseif (!$this->verifyTurnstileToken($_POST['cf-turnstile-response'] ?? '')) {
+                    $data['error'] = 'Verifikasi captcha gagal. Silakan coba lagi.';
                 } else {
                     $remainingSeconds = $this->getRateLimitRemainingSeconds('login', $rateLimitKey, 5, 900);
 
@@ -155,6 +158,47 @@ class AuthController extends Controller
             'study_program' => $user['study_program'] ?? null,
             'role_display_name' => $user['role_display_name'],
         ];
+    }
+
+    private function getTurnstileKeys()
+    {
+        $env = is_file('.env') ? (parse_ini_file('.env') ?: []) : [];
+
+        return [
+            'site_key' => trim($env['TURNSTILE_SITE_KEY'] ?? ''),
+            'secret_key' => trim($env['TURNSTILE_SECRET_KEY'] ?? ''),
+        ];
+    }
+
+    private function verifyTurnstileToken($token)
+    {
+        $secretKey = $this->getTurnstileKeys()['secret_key'];
+        $isValid = false;
+
+        if ($secretKey === '') {
+            $isValid = true;
+        } elseif (is_string($token) && $token !== '') {
+            $curl = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
+
+            curl_setopt_array($curl, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query([
+                    'secret' => $secretKey,
+                    'response' => $token,
+                    'remoteip' => $_SERVER['REMOTE_ADDR'] ?? '',
+                ]),
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 10,
+            ]);
+
+            $response = curl_exec($curl);
+            curl_close($curl);
+
+            $result = is_string($response) ? json_decode($response, true) : null;
+            $isValid = is_array($result) && !empty($result['success']);
+        }
+
+        return $isValid;
     }
 
     private function getGoogleProvider()

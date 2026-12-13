@@ -108,6 +108,10 @@
           </div>
         </div>
 
+        <?php if (!empty($data['turnstile_site_key'])): ?>
+          <div class="cf-turnstile pt-1" data-sitekey="<?= htmlspecialchars($data['turnstile_site_key'], ENT_QUOTES, 'UTF-8'); ?>" data-size="flexible" data-theme="light" data-language="id"></div>
+        <?php endif; ?>
+
         <div class="pt-1.5">
           <button class="btn-lg flex w-full bg-brand text-white transition hover:bg-brand-hover active:bg-[#002b4d]" type="submit">
             <span>Masuk</span>
@@ -166,6 +170,10 @@
       });
     }
   </script>
+
+  <?php if (!empty($data['turnstile_site_key'])): ?>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <?php endif; ?>
 
 </body>
 </html>
