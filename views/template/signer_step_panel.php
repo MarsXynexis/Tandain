@@ -35,7 +35,7 @@
   <div data-slot-card class="p-3 rounded-lg border border-outline-variant bg-surface-container-lowest space-y-2.5">
 
     <div class="flex items-start gap-2.5">
-      <span data-slot-badge class="w-7 h-7 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">1</span>
+      <span data-slot-badge class="w-7 h-7 rounded-full border border-brand bg-white text-brand flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">1</span>
 
       <div class="min-w-0 flex-1 space-y-0.5">
         <input type="text" data-slot-input="label" maxlength="100" placeholder="Label jabatan (mis. Ketua Jurusan)" class="w-full h-8 px-2.5 rounded-md border border-outline-variant bg-white text-sm font-semibold text-primary placeholder:font-normal placeholder:text-on-surface-variant/60 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition">

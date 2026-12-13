@@ -18,7 +18,7 @@
           <p class="mt-2 font-headline-xl text-[32px] font-bold leading-none tracking-tight text-primary"><?= htmlspecialchars((string)($data['doc_stats']['total_documents'] ?? 0), ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder_open</span>
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;" aria-hidden="true">folder_open</span>
         </div>
       </div>
 
@@ -28,7 +28,7 @@
           <p class="mt-2 font-headline-xl text-[32px] font-bold leading-none tracking-tight text-primary"><?= htmlspecialchars((string)($data['doc_stats']['total_pending_triage'] ?? 0), ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fef3c7] text-[#b45309]">
-          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">hourglass_top</span>
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;" aria-hidden="true">hourglass_top</span>
         </div>
       </a>
 
@@ -38,7 +38,7 @@
           <p class="mt-2 font-headline-xl text-[32px] font-bold leading-none tracking-tight text-primary"><?= htmlspecialchars((string)($data['doc_stats']['total_in_progress'] ?? 0), ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#dbeafe] text-[#1d4ed8]">
-          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">sync</span>
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;" aria-hidden="true">sync</span>
         </div>
       </div>
 
@@ -48,7 +48,7 @@
           <p class="mt-2 font-headline-xl text-[32px] font-bold leading-none tracking-tight text-primary"><?= htmlspecialchars((string)($data['doc_stats']['total_completed'] ?? 0), ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#15803d]">
-          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;" aria-hidden="true">verified</span>
         </div>
       </a>
 
@@ -68,7 +68,7 @@
 
       <a href="/Tandain/inbox" class="block rounded-xl border border-outline-variant bg-surface-container-lowest p-4 shadow-sm transition-colors hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
         <div class="flex h-24 items-center justify-center rounded-lg bg-blue-100 text-blue-700 md:h-32">
-          <span class="material-symbols-outlined text-[44px] md:text-[52px]" aria-hidden="true">draw</span>
+          <span class="material-symbols-outlined text-[44px] md:text-[52px]" aria-hidden="true">ink_pen</span>
         </div>
 
         <h2 class="mt-3 font-headline-sm text-headline-sm font-semibold text-primary">Tinjau dan Tandatangani</h2>
@@ -166,12 +166,12 @@
                   <?php else: ?>
                     <?php if (($doc['signer_status'] ?? null) === 'CURRENT_TURN'): ?>
                       <a href="/Tandain/inbox/detail?document_id=<?= rawurlencode($doc['id']); ?>" class="btn-sm inline-flex w-full items-center justify-center gap-1.5 bg-brand text-white font-semibold hover:bg-brand-hover transition-all shadow-sm active:scale-[0.98]">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">ink_pen</span>
                         <span>Review & TTD</span>
                       </a>
                     <?php elseif (($doc['status'] ?? null) === 'DRAFT'): ?>
                       <a href="/Tandain/document/position/<?= rawurlencode($doc['id']); ?>" class="btn-sm inline-flex w-full items-center justify-center gap-1.5 border border-brand text-brand font-bold hover:bg-brand-hover hover:text-white transition-all shadow-sm active:scale-[0.98]">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">draw</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">pin_drop</span>
                         <span>Atur Posisi TTE</span>
                       </a>
                     <?php elseif (($doc['requester_id'] ?? '') === ($data['user']['id'] ?? '')): ?>

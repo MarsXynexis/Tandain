@@ -76,7 +76,7 @@ $requesterEmail = $user['email'] ?? '-';
 
           <div class="border-2 border-dashed border-outline-variant hover:border-secondary rounded-lg p-6 text-center bg-surface hover:bg-surface-container-low transition-colors cursor-pointer group" id="drop-zone">
             <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-surface-container flex items-center justify-center text-primary-container group-hover:bg-secondary-fixed transition-colors">
-              <span class="material-symbols-outlined text-[32px] text-error" style="font-variation-settings: 'FILL' 1;">picture_as_pdf</span>
+              <span class="material-symbols-outlined text-[32px] text-error" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;">picture_as_pdf</span>
             </div>
 
             <p class="font-label-lg text-label-lg text-primary font-semibold" id="drop-zone-text">Tarik dan lepas berkas PDF ke sini, atau klik Telusuri File</p>
@@ -879,7 +879,7 @@ $requesterEmail = $user['email'] ?? '-';
             titleWrap.className = 'flex items-center gap-2 min-w-0';
 
             const badge = document.createElement('span');
-            badge.className = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-container text-[11px] font-bold text-white';
+            badge.className = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand bg-white text-[11px] font-bold text-brand';
             badge.textContent = String(slotNum);
 
             const labelEl = document.createElement('span');

@@ -2,7 +2,7 @@
   <div data-signer-row>
     <div class="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-lowest p-3 transition-colors hover:border-brand sm:gap-3">
       <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3" data-signer-info>
-        <div class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs shrink-0" data-number></div>
+        <div class="w-8 h-8 rounded-full border border-brand bg-white text-brand flex items-center justify-center font-bold text-xs shrink-0" data-number></div>
 
         <div class="flex-1 min-w-0">
           <p class="font-label-lg text-label-lg font-bold text-primary truncate" data-signer-name></p>
@@ -17,11 +17,10 @@
       </button>
     </div>
 
-    <div class="hidden items-center gap-2 px-3 py-1 sm:gap-3" data-connector aria-hidden="true">
-      <span class="size-9 shrink-0" data-order-spacer hidden></span>
-      <div class="flex w-8 flex-col items-center justify-center text-brand">
-        <div class="h-3.5 w-0.5 rounded-full bg-brand/80"></div>
-        <span class="material-symbols-outlined -mt-1 text-[16px] leading-none">arrow_drop_down</span>
+    <div class="hidden -mb-2 gap-2 px-3 sm:gap-3" data-connector aria-hidden="true">
+      <span class="w-9 shrink-0" data-order-spacer hidden></span>
+      <div class="flex w-8 justify-center">
+        <div class="h-5 w-px bg-brand/50"></div>
       </div>
     </div>
   </div>

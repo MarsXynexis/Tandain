@@ -259,7 +259,7 @@ $fileDescription = $isCompletedSigned ? 'Berkas surat resmi bertanda tangan elek
               <?php foreach ($data['current_signers'] as $index => $signer): ?>
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl border border-outline-variant bg-surface-container-lowest gap-4">
                   <div class="flex items-center gap-4 flex-1 min-w-0">
-                    <div class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs shrink-0"><?= $index + 1; ?></div>
+                    <div class="w-8 h-8 rounded-full border border-brand bg-white text-brand flex items-center justify-center font-bold text-xs shrink-0"><?= $index + 1; ?></div>
 
                     <div class="flex-1 min-w-0">
                       <p class="font-label-lg text-label-lg font-bold text-primary truncate"><?= htmlspecialchars($signer['signer_name'], ENT_QUOTES, 'UTF-8'); ?></p>

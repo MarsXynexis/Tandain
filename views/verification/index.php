@@ -1,6 +1,6 @@
 <?php
 $isLoggedIn = !empty($data['user']['id']);
-$formContainerClass = $isLoggedIn ? 'w-full max-w-5xl' : 'mx-auto w-full max-w-3xl';
+$formContainerClass = $isLoggedIn ? 'w-full' : 'mx-auto w-full max-w-3xl';
 $status = $data['status'] ?? 'upload';
 $document = $data['document'] ?? null;
 $hasResult = in_array($status, ['success', 'expired', 'warning'], true) && !empty($document);
@@ -50,7 +50,7 @@ require_once 'views/layouts/header.php';
       <section class="bg-[#fffbeb] border border-[#fde68a] rounded-xl p-5 shadow-sm">
         <div class="flex items-center gap-4">
           <div class="flex-shrink-0 h-11 w-11 rounded-full bg-surface-container-lowest shadow-sm border border-[#fef3c7] flex items-center justify-center text-[#d97706]">
-            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">warning</span>
+            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;">warning</span>
           </div>
           <div class="flex-1">
             <h1 class="font-headline-sm text-headline-sm font-bold text-[#78350f]"><?= htmlspecialchars(($data['warning_title'] ?? '') !== '' ? $data['warning_title'] : 'Dokumen Terdaftar dengan Peringatan', ENT_QUOTES, 'UTF-8'); ?></h1>
@@ -64,7 +64,7 @@ require_once 'views/layouts/header.php';
       <section class="bg-[#fffbeb] border border-[#fde68a] rounded-xl p-5 shadow-sm">
         <div class="flex items-center gap-4">
           <div class="flex-shrink-0 h-11 w-11 rounded-full bg-surface-container-lowest shadow-sm border border-[#fef3c7] flex items-center justify-center text-[#d97706]">
-            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">warning</span>
+            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;">warning</span>
           </div>
           <div class="flex-1">
             <h1 class="font-headline-sm text-headline-sm font-bold text-[#78350f]">Dokumen Kedaluwarsa</h1>
@@ -78,7 +78,7 @@ require_once 'views/layouts/header.php';
       <section class="bg-emerald-50 border border-emerald-200/90 rounded-xl p-5 shadow-sm">
         <div class="flex items-center gap-4">
           <div class="flex-shrink-0 h-11 w-11 rounded-full bg-surface-container-lowest shadow-sm border border-emerald-100 flex items-center justify-center text-emerald-600">
-            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;">check_circle</span>
           </div>
           <div class="flex-1">
             <h1 class="font-headline-sm text-headline-sm font-bold text-emerald-950">Dokumen Valid</h1>
@@ -160,7 +160,7 @@ require_once 'views/layouts/header.php';
                 <div class="bg-surface-container-lowest border border-outline-variant/50 rounded-xl p-3.5 shadow-sm space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <div class="h-7 w-7 rounded-full bg-primary-container text-surface-container-lowest font-headline-sm text-[12px] font-bold flex items-center justify-center flex-shrink-0">
+                      <div class="h-7 w-7 rounded-full border border-brand bg-white text-brand font-headline-sm text-[12px] font-bold flex items-center justify-center flex-shrink-0">
                         <?= htmlspecialchars((string)($signer['signing_order'] ?? 1), ENT_QUOTES, 'UTF-8'); ?>
                       </div>
                       <div class="min-w-0">
@@ -223,7 +223,7 @@ require_once 'views/layouts/header.php';
       <div class="space-y-6 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 shadow-sm sm:p-6">
         <div class="rounded-xl border border-red-200 bg-red-50/70 p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <div class="h-11 w-11 rounded-full bg-surface-container-lowest shadow-sm border border-red-100 flex items-center justify-center text-red-600 shrink-0">
-            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">cancel</span>
+            <span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;">cancel</span>
           </div>
           <div class="flex-1">
             <h2 class="font-headline-sm text-headline-sm font-bold text-red-800"><?= htmlspecialchars(($data['error_title'] ?? '') !== '' ? $data['error_title'] : 'Dokumen Tidak Terdaftar', ENT_QUOTES, 'UTF-8'); ?></h2>

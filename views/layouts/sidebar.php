@@ -105,7 +105,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
           <?php if ($activeMenu === 'dashboard'): ?>
             <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
           <?php endif; ?>
-          <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'dashboard' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'dashboard' ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">home</span>
+          <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'dashboard' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'dashboard' ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">home</span>
           <span class="font-label-md text-[13px] leading-snug">Beranda</span>
         </a>
 
@@ -119,7 +119,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($isTriageActive): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $isTriageActive ? 'text-[#F5C358]' : ''; ?>" style="<?= $isTriageActive ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">move_to_inbox</span>
+            <span class="material-symbols-outlined text-[20px] <?= $isTriageActive ? 'text-[#F5C358]' : ''; ?>" style="<?= $isTriageActive ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">move_to_inbox</span>
             <span class="font-label-md text-[13px] leading-snug">Disposisi Dokumen</span>
           </a>
 
@@ -127,7 +127,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($activeMenu === 'archive'): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'archive' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'archive' ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">folder_open</span>
+            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'archive' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'archive' ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">folder_open</span>
             <span class="font-label-md text-[13px] leading-snug">Arsip Dokumen</span>
           </a>
 
@@ -139,7 +139,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($activeMenu === 'templates'): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'templates' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'templates' ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">description</span>
+            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'templates' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'templates' ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">description</span>
             <span class="font-label-md text-[13px] leading-snug">Template Surat</span>
           </a>
 
@@ -147,7 +147,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($isAccountsActive): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $isAccountsActive ? 'text-[#F5C358]' : ''; ?>" style="<?= $isAccountsActive ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">manage_accounts</span>
+            <span class="material-symbols-outlined text-[20px] <?= $isAccountsActive ? 'text-[#F5C358]' : ''; ?>" style="<?= $isAccountsActive ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">manage_accounts</span>
             <span class="font-label-md text-[13px] leading-snug">Manajemen Akun</span>
           </a>
 
@@ -155,7 +155,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($activeMenu === 'audit'): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'audit' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'audit' ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">history</span>
+            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'audit' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'audit' ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">history</span>
             <span class="font-label-md text-[13px] leading-snug">Log Audit Dokumen</span>
           </a>
 
@@ -165,7 +165,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($activeMenu === 'apply'): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'apply' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'apply' ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">upload_file</span>
+            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'apply' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'apply' ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">upload_file</span>
             <span class="font-label-md text-[13px] leading-snug">Ajukan Dokumen</span>
           </a>
 
@@ -173,7 +173,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($activeMenu === 'uploaded'): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'uploaded' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'uploaded' ? 'font-variation-settings: &quot;FILL&quot; 1;' : ''; ?>" aria-hidden="true">folder_open</span>
+            <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'uploaded' ? 'text-[#F5C358]' : ''; ?>" style="<?= $activeMenu === 'uploaded' ? 'font-variation-settings: &quot;FILL&quot; 1, &quot;wght&quot; 300, &quot;opsz&quot; 20;' : ''; ?>" aria-hidden="true">folder_open</span>
             <span class="font-label-md text-[13px] leading-snug">Dokumen Diunggah</span>
           </a>
 
@@ -181,14 +181,14 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
             <?php if ($isApprovalActive): ?>
               <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
             <?php endif; ?>
-            <span class="material-symbols-outlined text-[20px] <?= $isApprovalActive ? 'text-[#F5C358]' : ''; ?>" <?= $isApprovalActive ? "style=\"font-variation-settings: 'FILL' 1;\"" : ''; ?> aria-hidden="true">fact_check</span>
+            <span class="material-symbols-outlined text-[20px] <?= $isApprovalActive ? 'text-[#F5C358]' : ''; ?>" <?= $isApprovalActive ? "style=\"font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;\"" : ''; ?> aria-hidden="true">fact_check</span>
             <span class="font-label-md text-[13px] leading-snug">Persetujuan Dokumen</span>
           </a>
 
           <div class="flex flex-col">
             <button class="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left <?= $signatureActive ? 'bg-[#0B4374]/85 text-white font-semibold' : $inactiveItemClass; ?> transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C358]" id="signature-menu-btn" type="button" aria-controls="signature-submenu" aria-expanded="<?= $signatureActive ? 'true' : 'false'; ?>">
               <span class="flex items-center gap-3">
-                <span class="material-symbols-outlined text-[20px] <?= $signatureActive ? 'text-[#F5C358]' : ''; ?>" aria-hidden="true" <?= $signatureActive ? "style=\"font-variation-settings: 'FILL' 1;\"" : ''; ?>>draw</span>
+                <span class="material-symbols-outlined text-[20px] <?= $signatureActive ? 'text-[#F5C358]' : ''; ?>" aria-hidden="true" <?= $signatureActive ? "style=\"font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;\"" : ''; ?>>ink_pen</span>
                 <span class="font-label-md text-[13px] leading-snug">Tanda Tangan &amp; Sertifikat</span>
               </span>
               <span class="material-symbols-outlined text-[16px] text-[#BDD6EE] transition-transform duration-200 <?= $signatureActive ? 'rotate-180' : ''; ?>" id="signature-chevron" aria-hidden="true">expand_more</span>
@@ -217,7 +217,7 @@ $isAccountsActive = in_array($activeMenu, ['accounts', 'accounts_create', 'accou
           <?php if ($activeMenu === 'verification'): ?>
             <span class="absolute left-0 top-1/2 h-5 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#F5C358]" aria-hidden="true"></span>
           <?php endif; ?>
-          <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'verification' ? 'text-[#F5C358]' : ''; ?>" <?= $activeMenu === 'verification' ? "style=\"font-variation-settings: 'FILL' 1;\"" : ''; ?> aria-hidden="true">verified_user</span>
+          <span class="material-symbols-outlined text-[20px] <?= $activeMenu === 'verification' ? 'text-[#F5C358]' : ''; ?>" <?= $activeMenu === 'verification' ? "style=\"font-variation-settings: 'FILL' 1, 'wght' 300, 'opsz' 20;\"" : ''; ?> aria-hidden="true">verified_user</span>
           <span class="font-label-md text-[13px] leading-snug">Verifikasi Dokumen</span>
         </a>
 

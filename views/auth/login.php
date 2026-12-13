@@ -5,6 +5,7 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
   <title><?= htmlspecialchars($data['title'] ?? 'Login - Tandain', ENT_QUOTES, 'UTF-8'); ?></title>
   <link rel="icon" type="image/png" href="/Tandain/assets/img/app-icon.png">
+<?php require_once __DIR__ . '/../layouts/meta_share.php'; ?>
 
   <link href="/Tandain/assets/css/fonts.css" rel="stylesheet">
   <link href="/Tandain/assets/css/material-symbols.css" rel="stylesheet">

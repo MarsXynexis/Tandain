@@ -69,61 +69,63 @@ $previewUrl = '/Tandain/document/file/' . rawurlencode($document['id']);
 
       <?php
       $requesterRoleName = strtolower(trim((string) ($document['requester_role_name'] ?? '')));
-      $identityLabel = $requesterRoleName === 'pegawai'
-        ? 'NIP'
-        : ($requesterRoleName === 'mahasiswa' ? 'NIM' : 'NIM/NIP');
+      $identityLabel = $requesterRoleName === 'pegawai' ? 'NIP' : ($requesterRoleName === 'mahasiswa' ? 'NIM' : 'NIM/NIP');
       $requesterIdentityNumber = trim((string) ($document['requester_nim_nip'] ?? $document['requester_nim'] ?? ''));
+      $requesterAffiliation = formatUserAffiliation($document['requester_position'] ?? null, $document['requester_study_program'] ?? null, $document['requester_role_display_name'] ?? '');
+      $requesterMeta = $identityLabel . ' ' . ($requesterIdentityNumber !== '' ? $requesterIdentityNumber : 'tidak tersedia');
+
+      if ($requesterAffiliation !== '') {
+        $requesterMeta .= ' · ' . $requesterAffiliation;
+      }
+
+      $isSequential = !empty($document['is_sequential']);
+      $myTurn = false;
+
+      foreach ($signers as $signer) {
+        if ((string) $signer['signer_id'] === (string) $data['user']['id'] && $signer['status'] === 'CURRENT_TURN') {
+          $myTurn = true;
+        }
+      }
       ?>
+
       <aside class="space-y-6">
         <section class="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-          <div class="flex items-start justify-between">
-            <div>
-              <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Pemohon</h3>
-              <p class="mt-2 font-body-md text-body-md font-semibold text-primary"><?= htmlspecialchars($document['requester_name'], ENT_QUOTES, 'UTF-8'); ?></p>
-              <p class="font-body-sm text-body-sm text-on-surface-variant"><?= $identityLabel; ?>: <?= htmlspecialchars($requesterIdentityNumber !== '' ? $requesterIdentityNumber : 'Tidak tersedia', ENT_QUOTES, 'UTF-8'); ?></p>
-              <p class="font-body-sm text-body-sm text-on-surface-variant"><?= htmlspecialchars(formatUserAffiliation($document['requester_position'] ?? null, $document['requester_study_program'] ?? null, $document['requester_role_display_name'] ?? 'Tidak tersedia'), ENT_QUOTES, 'UTF-8'); ?></p>
-              <p class="font-body-sm text-body-sm text-on-surface-variant"><?= htmlspecialchars($document['requester_email'] ?? 'Tidak tersedia', ENT_QUOTES, 'UTF-8'); ?></p>
-            </div>
+          <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Pemohon</h3>
+
+          <div class="mt-3">
+            <p class="font-body-md text-body-md font-semibold text-primary"><?= htmlspecialchars($document['requester_name'], ENT_QUOTES, 'UTF-8'); ?></p>
+            <p class="mt-0.5 text-xs text-on-surface-variant"><?= htmlspecialchars($requesterMeta, ENT_QUOTES, 'UTF-8'); ?></p>
+            <p class="mt-0.5 truncate text-xs text-on-surface-variant" title="<?= htmlspecialchars($document['requester_email'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($document['requester_email'] ?? 'Email tidak tersedia', ENT_QUOTES, 'UTF-8'); ?></p>
           </div>
 
-          <div class="mt-4 space-y-3 border-t border-outline-variant/70 pt-4 text-sm">
-            <div>
-              <p class="font-label-md text-label-md text-on-surface-variant">Judul Dokumen</p>
-              <p class="mt-1 font-body-md text-body-md font-medium text-primary"><?= htmlspecialchars($document['title'], ENT_QUOTES, 'UTF-8'); ?></p>
-            </div>
+          <dl class="mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2.5 border-t border-outline-variant/70 pt-4 text-sm">
+            <dt class="text-on-surface-variant">Judul</dt>
+            <dd class="font-medium text-primary"><?= htmlspecialchars($document['title'], ENT_QUOTES, 'UTF-8'); ?></dd>
 
             <?php if (!empty($document['document_number'])): ?>
-              <div>
-                <p class="font-label-md text-label-md text-on-surface-variant">Nomor Naskah</p>
-                <p class="mt-1 font-code-tabular text-body-sm font-medium text-primary"><?= htmlspecialchars($document['document_number'], ENT_QUOTES, 'UTF-8'); ?></p>
-              </div>
+              <dt class="text-on-surface-variant">Nomor</dt>
+              <dd class="break-all font-code-tabular text-primary"><?= htmlspecialchars($document['document_number'], ENT_QUOTES, 'UTF-8'); ?></dd>
             <?php endif; ?>
 
-            <div>
-              <p class="font-label-md text-label-md text-on-surface-variant">Tanggal Diajukan</p>
-              <p class="mt-1 font-body-md text-body-md text-on-surface"><?= formatTanggalIndo($document['created_at'] ?? null, 'datetime'); ?></p>
+            <dt class="text-on-surface-variant">Diajukan</dt>
+            <dd class="text-on-surface"><?= formatTanggalIndo($document['created_at'] ?? null, 'datetime'); ?></dd>
+
+            <dt class="text-on-surface-variant">Status</dt>
+            <dd><?php renderStatusText($document['status']); ?></dd>
+          </dl>
+
+          <div class="mt-4 border-t border-outline-variant/70 pt-4">
+            <div class="flex items-center justify-between text-xs text-on-surface-variant">
+              <span>Progres tanda tangan</span>
+              <span class="font-code-tabular font-semibold text-primary"><?= (int) $signedCount; ?> dari <?= (int) $totalSigners; ?></span>
             </div>
 
-            <div>
-              <p class="font-label-md text-label-md text-on-surface-variant mb-2">Status</p>
-              <?php renderStatusBadge($document['status']); ?>
-            </div>
-
-
-
-            <div>
-              <div class="mb-1.5 flex items-center justify-between">
-                <span class="font-label-sm text-[11px] font-semibold text-on-surface-variant"><?= (int) $signedCount; ?>/<?= (int) $totalSigners; ?> tanda tangan</span>
-                <span class="font-code-tabular text-[11px] font-bold text-on-surface-variant"><?= (int) $percent; ?>%</span>
-              </div>
-
-              <div class="h-2 w-full overflow-hidden rounded-full bg-surface-container">
-                <div class="h-2 rounded-full <?= $progressClass; ?>" style="width: <?= (int) $percent; ?>%"></div>
-              </div>
+            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+              <div class="h-1.5 rounded-full <?= $progressClass; ?>" style="width: <?= (int) $percent; ?>%"></div>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 mt-6">
+          <div class="mt-4 flex flex-wrap items-center gap-2">
             <a
               href="<?= htmlspecialchars($previewUrl . '?version=original&download=1', ENT_QUOTES, 'UTF-8'); ?>"
               class="btn-md inline-flex flex-1 items-center justify-center gap-2 border border-outline-variant bg-white font-semibold text-primary transition-colors hover:bg-surface-container-low">
@@ -142,62 +144,87 @@ $previewUrl = '/Tandain/document/file/' . rawurlencode($document['id']);
           </div>
 
           <?php if (!empty($can_cancel)): ?>
-            <div class="mt-3 pt-3 border-t border-outline-variant/70">
-              <button type="button" data-modal-open="cancel-document-modal" class="btn-md inline-flex w-full items-center justify-center gap-2 border border-[#f3b4b4] bg-[#fff0f0] font-semibold text-[#b91c1c] transition-colors hover:bg-[#fde7e7]">
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cancel</span>
-                <span>Batalkan Pengajuan</span>
-              </button>
-            </div>
+            <button type="button" data-modal-open="cancel-document-modal" class="btn-md mt-2 inline-flex w-full items-center justify-center gap-2 border border-outline-variant bg-white font-semibold text-[#b91c1c] transition-colors hover:border-[#f3b4b4] hover:bg-[#fff0f0]">
+              Batalkan Pengajuan
+            </button>
           <?php endif; ?>
         </section>
 
         <section class="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-          <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Penandatangan</h3>
+          <div class="flex items-baseline justify-between gap-2">
+            <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Penandatangan</h3>
+            <?php if (count($signers) > 0): ?>
+              <span class="text-xs text-on-surface-variant"><?= $isSequential ? 'Berurutan' : 'Paralel'; ?></span>
+            <?php endif; ?>
+          </div>
 
           <?php if (count($signers) === 0): ?>
             <p class="py-6 text-center font-body-md text-body-md text-on-surface-variant">Belum ada penanda tangan untuk dokumen ini.</p>
           <?php else: ?>
-            <div class="mt-4 space-y-3">
-              <?php foreach ($signers as $signer): ?>
-                <?php $signedTimestamp = !empty($signer['signed_at']) ? strtotime($signer['signed_at']) : false; ?>
-                <div class="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2.5">
-                  <div class="min-w-0 flex-1">
-                    <p class="whitespace-normal break-words font-body-md text-body-md font-medium text-primary"><?= htmlspecialchars($signer['full_name'], ENT_QUOTES, 'UTF-8'); ?></p>
-                    <?php $signerAffiliation = formatUserAffiliation($signer['position'] ?? null, $signer['study_program'] ?? null, $signer['role_display_name'] ?? ''); ?>
-                    <?php if ($signerAffiliation !== ''): ?>
-                      <p class="font-body-sm text-xs text-on-surface-variant"><?= htmlspecialchars($signerAffiliation, ENT_QUOTES, 'UTF-8'); ?></p>
-                    <?php endif; ?>
-                    <div class="mt-1 flex items-center gap-2">
-                      <p class="font-body-sm text-body-sm text-on-surface-variant">Halaman <?= (int) $signer['page_number']; ?></p>
-                      <?php if ((string) $signer['signer_id'] === (string) $data['user']['id']): ?>
-                        <?php renderStatusBadge('YOU', 'small'); ?>
+            <ol class="mt-3 <?= $isSequential ? '' : 'divide-y divide-outline-variant/60'; ?>">
+              <?php $signerRows = array_values($signers); ?>
+              <?php foreach ($signerRows as $index => $signer): ?>
+                <?php
+                $signedTimestamp = !empty($signer['signed_at']) ? strtotime($signer['signed_at']) : false;
+                $isMe = (string) $signer['signer_id'] === (string) $data['user']['id'];
+                $isLastSigner = $index === count($signerRows) - 1;
+                $signerAffiliation = formatUserAffiliation($signer['position'] ?? null, $signer['study_program'] ?? null, $signer['role_display_name'] ?? '');
+                $signerMeta = $signerAffiliation !== '' ? $signerAffiliation . ' · Halaman ' . (int) $signer['page_number'] : 'Halaman ' . (int) $signer['page_number'];
+                $statusSuffix = $signer['status'] === 'SIGNED' && $signedTimestamp !== false ? ' · ' . formatTanggalIndo($signedTimestamp, 'datetime') : '';
+
+                if ($signer['status'] === 'SIGNED') {
+                  $markerClass = 'border-[#15803d] text-[#15803d]';
+                } elseif ($signer['status'] === 'CURRENT_TURN') {
+                  $markerClass = 'border-brand text-brand';
+                } elseif ($signer['status'] === 'REJECTED') {
+                  $markerClass = 'border-[#b91c1c] text-[#b91c1c]';
+                } else {
+                  $markerClass = 'border-outline-variant text-on-surface-variant';
+                }
+                ?>
+                <li class="flex gap-3 <?= $isSequential ? '' : 'py-3'; ?>">
+                  <div class="flex flex-col items-center">
+                    <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border bg-white font-code-tabular text-[11px] font-semibold <?= $markerClass; ?>">
+                      <?php if ($isSequential): ?>
+                        <?= $index + 1; ?>
+                      <?php else: ?>
+                        <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
                       <?php endif; ?>
-                    </div>
-                  </div>
-                  <div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    <?php renderStatusBadge($signer['status']); ?>
+                    </span>
+
+                    <?php if ($isSequential && !$isLastSigner): ?>
+                      <span class="-mb-1 mt-1 w-px flex-1 <?= $signer['status'] === 'SIGNED' ? 'bg-[#15803d]/50' : 'bg-outline-variant'; ?>" aria-hidden="true"></span>
+                    <?php endif; ?>
                   </div>
 
-                  <?php if ($signer['status'] === 'SIGNED' && $signedTimestamp !== false): ?>
-                    <p class="w-full inline-flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant">
-                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
-                      Ditandatangani <?= formatTanggalIndo($signedTimestamp, 'datetime'); ?>
+                  <div class="min-w-0 flex-1 <?= $isSequential && !$isLastSigner ? 'pb-5' : ''; ?>">
+                    <p class="break-words text-sm font-semibold text-primary">
+                      <?= htmlspecialchars($signer['full_name'], ENT_QUOTES, 'UTF-8'); ?>
+                      <?php if ($isMe): ?>
+                        <span class="font-normal text-on-surface-variant">(Anda)</span>
+                      <?php endif; ?>
                     </p>
-                  <?php endif; ?>
-                  <?php if ($signer['status'] === 'REJECTED' && !empty($signer['rejection_reason'])): ?>
-                    <p class="w-full font-body-sm text-body-sm text-error bg-error-container/10 border border-error-container p-2 rounded">Alasan: <?= htmlspecialchars($signer['rejection_reason'], ENT_QUOTES, 'UTF-8'); ?></p>
-                  <?php endif; ?>
-                  <?php if ((string) $signer['signer_id'] === (string) $data['user']['id'] && $signer['status'] === 'CURRENT_TURN'): ?>
-                    <div class="flex w-full flex-wrap gap-2 border-t border-outline-variant/70 pt-3">
-                      <a href="/Tandain/inbox/detail?document_id=<?= rawurlencode((string) $data['document']['id']); ?>" class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors border-secondary bg-secondary text-white">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">draw</span>
-                        <span>Review & TTD</span>
-                      </a>
+                    <p class="mt-0.5 text-xs text-on-surface-variant"><?= htmlspecialchars($signerMeta, ENT_QUOTES, 'UTF-8'); ?></p>
+
+                    <div class="mt-1.5">
+                      <?php renderStatusText($signer['status'], $statusSuffix); ?>
                     </div>
-                  <?php endif; ?>
-                </div>
+
+                    <?php if ($signer['status'] === 'REJECTED' && !empty($signer['rejection_reason'])): ?>
+                      <p class="mt-1.5 text-xs text-[#b91c1c]">Alasan: <?= htmlspecialchars($signer['rejection_reason'], ENT_QUOTES, 'UTF-8'); ?></p>
+                    <?php endif; ?>
+                  </div>
+                </li>
               <?php endforeach; ?>
-            </div>
+            </ol>
+
+            <?php if ($myTurn): ?>
+              <div class="mt-1 border-t border-outline-variant/70 pt-4">
+                <a href="/Tandain/inbox/detail?document_id=<?= rawurlencode((string) $data['document']['id']); ?>" class="btn-md inline-flex w-full items-center justify-center gap-2 bg-brand font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover">
+                  Review &amp; TTD
+                </a>
+              </div>
+            <?php endif; ?>
           <?php endif; ?>
         </section>
       </aside>

@@ -138,7 +138,7 @@ foreach ($documents as $docItem) {
                   <div class="inline-flex w-full items-center justify-end gap-1.5">
                     <?php if ($totalSigner > 0): ?>
                       <a href="/Tandain/document/position/<?= rawurlencode($doc['id']); ?>" class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 bg-brand text-white transition-colors hover:bg-brand-hover">
-                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">draw</span>
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">pin_drop</span>
                         <span>Atur Posisi TTE</span>
                       </a>
                     <?php else: ?>

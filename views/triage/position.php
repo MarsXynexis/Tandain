@@ -54,7 +54,7 @@
           <?php $signerAffiliation = formatUserAffiliation($s['position'] ?? null, $s['study_program'] ?? null, $s['role_display_name'] ?? ''); ?>
           <div class="p-3 rounded-lg border border-outline-variant bg-surface-container-lowest" data-signer-card="<?= htmlspecialchars($s['id']) ?>">
             <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs shrink-0"><?= $i + 1 ?></div>
+              <div class="w-8 h-8 rounded-full border border-brand bg-white text-brand flex items-center justify-center font-bold text-xs shrink-0"><?= $i + 1 ?></div>
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-bold text-primary truncate"><?= htmlspecialchars($s['name']) ?></p>
                 <?php if ($signerAffiliation !== ''): ?>

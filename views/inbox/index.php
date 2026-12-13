@@ -98,7 +98,7 @@ foreach ($data['documents'] as $inboxDocument) {
                 <div class="flex items-center justify-end">
                   <?php if ($rowFilterStatus === 'waiting'): ?>
                     <a class="btn-sm inline-flex w-full items-center justify-center gap-2 bg-brand font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover" href="/Tandain/inbox/detail?document_id=<?= urlencode($document['document_id']); ?>">
-                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">ink_pen</span>
                       <span>Review & TTD</span>
                     </a>
                   <?php else: ?>

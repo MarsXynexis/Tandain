@@ -100,31 +100,41 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
 
 
                 <?php if ($canDecide): ?>
-                    <dialog id="agree-document-modal" aria-labelledby="agree-modal-title" style="position: fixed; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%);" class="max-h-[calc(100%-2rem)] w-[min(100%-2rem,32rem)] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-2xl backdrop:bg-black/50">
+                    <dialog id="agree-document-modal" aria-labelledby="agree-modal-title" style="position: fixed; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%);" class="max-h-[calc(100%-2rem)] w-[min(100%-2rem,28rem)] overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-xl backdrop:bg-black/40">
                         <form method="POST" action="/Tandain/inbox/agree" class="p-6">
                             <input type="hidden" name="document_id" value="<?= htmlspecialchars($document['id'], ENT_QUOTES, 'UTF-8'); ?>">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['stamp_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+
                             <div class="flex items-start gap-3">
-                                <span class="material-symbols-outlined mt-0.5 text-[24px] text-[#0d8d60]" aria-hidden="true">verified</span>
+                                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#15803d]">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">verified</span>
+                                </span>
                                 <div>
                                     <h2 id="agree-modal-title" class="font-headline-sm text-headline-sm font-semibold text-primary">Setujui Dokumen</h2>
-                                    <p class="mt-1 font-body-sm text-body-sm text-on-surface-variant">Tanda tangan digital akan dibubuhkan setelah passphrase sertifikat terverifikasi.</p>
+                                    <p class="mt-1 text-sm text-on-surface-variant">Tanda tangan digital akan dibubuhkan setelah passphrase sertifikat terverifikasi.</p>
                                 </div>
                             </div>
-                            <label class="mt-5 block">
-                                <span class="mb-1.5 block font-label-md text-label-md text-primary">Passphrase Sertifikat</span>
+
+                            <label class="mt-5 block" for="agree-passphrase">
+                                <span class="mb-1.5 block text-sm font-semibold text-primary">Passphrase Sertifikat</span>
+                            </label>
+                            <div class="relative">
                                 <input
+                                    id="agree-passphrase"
                                     type="password"
                                     name="passphrase"
                                     required
                                     autocomplete="current-password"
                                     placeholder="Masukkan passphrase sertifikat"
-                                    class="h-11 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body-md text-body-md text-primary focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
-                                    aria-label="Passphrase sertifikat">
-                            </label>
+                                    class="h-10 w-full rounded-lg border border-outline-variant bg-white pl-3 pr-10 text-sm text-primary placeholder:text-on-surface-variant/60 focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20">
+                                <button type="button" data-toggle-password="agree-passphrase" class="absolute inset-y-0 right-0 flex items-center px-3 text-on-surface-variant transition hover:text-primary" aria-label="Tampilkan passphrase">
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                                </button>
+                            </div>
+
                             <div class="mt-6 flex flex-wrap justify-end gap-3">
                                 <button type="button" data-modal-close class="btn-md inline-flex border border-outline-variant font-semibold text-primary hover:bg-surface-container-low">Batal</button>
-                                <button type="submit" class="btn-lg inline-flex items-center gap-2 bg-[#0f8f5a] font-semibold text-white hover:bg-[#0e7d4f]">
+                                <button type="submit" class="btn-md inline-flex items-center gap-2 bg-[#15803d] font-semibold text-white shadow-sm hover:bg-[#166534]">
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
                                     Setujui &amp; Tanda Tangani
                                 </button>
@@ -132,31 +142,36 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
                         </form>
                     </dialog>
 
-                    <dialog id="reject-document-modal" aria-labelledby="reject-modal-title" style="position: fixed; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%);" class="max-h-[calc(100%-2rem)] w-[min(100%-2rem,32rem)] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-2xl backdrop:bg-black/50">
+                    <dialog id="reject-document-modal" aria-labelledby="reject-modal-title" style="position: fixed; top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%);" class="max-h-[calc(100%-2rem)] w-[min(100%-2rem,28rem)] overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-0 text-on-surface shadow-xl backdrop:bg-black/40">
                         <form method="POST" action="/Tandain/inbox/reject" class="p-6">
                             <input type="hidden" name="document_id" value="<?= htmlspecialchars($document['id'], ENT_QUOTES, 'UTF-8'); ?>">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['stamp_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+
                             <div class="flex items-start gap-3">
-                                <span class="material-symbols-outlined mt-0.5 text-[24px] text-[#b91c1c]" aria-hidden="true">edit_note</span>
+                                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fee2e2] text-[#b91c1c]">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">block</span>
+                                </span>
                                 <div>
                                     <h2 id="reject-modal-title" class="font-headline-sm text-headline-sm font-semibold text-primary">Tolak Dokumen</h2>
-                                    <p class="mt-1 font-body-sm text-body-sm text-on-surface-variant">Dokumen akan ditolak dan giliran penandatangan lainnya dibatalkan. Sertakan alasan penolakan.</p>
+                                    <p class="mt-1 text-sm text-on-surface-variant">Dokumen akan ditolak dan giliran penandatangan lainnya dibatalkan. Sertakan alasan penolakan.</p>
                                 </div>
                             </div>
+
                             <label class="mt-5 block">
-                                <span class="mb-1.5 block font-label-md text-label-md text-primary">Alasan Penolakan</span>
+                                <span class="mb-1.5 block text-sm font-semibold text-primary">Alasan Penolakan</span>
                                 <textarea
                                     name="rejection_reason"
                                     required
                                     minlength="3"
                                     maxlength="1000"
                                     rows="4"
-                                    class="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2.5 font-body-md text-body-md text-primary placeholder:text-on-surface-variant/70 focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+                                    class="w-full rounded-lg border border-outline-variant bg-white px-3 py-2.5 text-sm text-primary placeholder:text-on-surface-variant/60 focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20"
                                     placeholder="Jelaskan alasan dokumen ditolak..."></textarea>
                             </label>
+
                             <div class="mt-6 flex flex-wrap justify-end gap-3">
                                 <button type="button" data-modal-close class="btn-md inline-flex border border-outline-variant font-semibold text-primary hover:bg-surface-container-low">Batal</button>
-                                <button type="submit" class="btn-md inline-flex items-center gap-2 bg-[#b91c1c] font-semibold text-white hover:bg-[#991b1b]">
+                                <button type="submit" class="btn-md inline-flex items-center gap-2 bg-[#b91c1c] font-semibold text-white shadow-sm hover:bg-[#991b1b]">
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
                                     Tolak Dokumen
                                 </button>
@@ -190,86 +205,102 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
                                 button.addEventListener('click', () => modal.close());
                             });
                         });
+
+                        document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+                            button.addEventListener('click', () => {
+                                const input = document.getElementById(button.dataset.togglePassword);
+                                const icon = button.querySelector('.material-symbols-outlined');
+
+                                if (input && icon) {
+                                    const isPassword = input.type === 'password';
+                                    input.type = isPassword ? 'text' : 'password';
+                                    icon.textContent = isPassword ? 'visibility_off' : 'visibility';
+                                }
+                            });
+                        });
                     </script>
                 <?php endif; ?>
             </div>
 
-            <?php $identityLabel = ($document['requester_role_name'] ?? '') === 'pegawai' ? 'NIP' : (($document['requester_role_name'] ?? '') === 'mahasiswa' ? 'NIM' : 'NIM/NIP'); ?>
+            <?php
+            $requesterRoleName = $document['requester_role_name'] ?? '';
+            $identityLabel = $requesterRoleName === 'pegawai' ? 'NIP' : ($requesterRoleName === 'mahasiswa' ? 'NIM' : 'NIM/NIP');
+            $requesterIdentityNumber = trim((string) ($document['requester_nim_nip'] ?? ''));
+            $requesterAffiliation = formatUserAffiliation($document['requester_position'] ?? null, $document['requester_study_program'] ?? null, $document['requester_role_display_name'] ?? '');
+            $requesterMeta = $identityLabel . ' ' . ($requesterIdentityNumber !== '' ? $requesterIdentityNumber : 'tidak tersedia');
+
+            if ($requesterAffiliation !== '') {
+                $requesterMeta .= ' · ' . $requesterAffiliation;
+            }
+
+            $signedCount = 0;
+
+            foreach ($data['signers'] as $signer) {
+                if (!empty($signer['signed_at']) || ($signer['status'] ?? '') === 'SIGNED') {
+                    $signedCount++;
+                }
+            }
+
+            $totalSigners = count($data['signers']);
+            $percent = $totalSigners > 0 ? (int) round(($signedCount / $totalSigners) * 100) : 0;
+
+            if ($document['status'] === 'REJECTED') {
+                $percentClass = 'bg-[#b91c1c]';
+            } elseif ($percent === 100 && $totalSigners > 0) {
+                $percentClass = 'bg-[#15803d]';
+            } else {
+                $percentClass = 'bg-brand';
+            }
+
+            $canDownloadOriginal = !empty($document['original_file_path']) && ($document['requester_id'] ?? null) === $data['user']['id'];
+            $canDownloadSigned = ($document['status'] ?? '') === 'COMPLETED' && !empty($document['final_file_path']);
+            $isSequential = !empty($document['is_sequential']);
+            $stampOptions = [
+                'SIGNATURE_ONLY' => 'TTD Polos',
+                'DUAL_DISPLAY' => 'TTD + QR',
+                'QR_ONLY' => 'QR Saja',
+            ];
+            ?>
+
             <aside class="space-y-6">
                 <section class="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-                    <div class="flex items-start justify-between">
-                        <div>
-                            <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Pemohon</h3>
-                            <p class="mt-2 font-body-md text-body-md font-semibold text-primary"><?= htmlspecialchars($document['requester_name'], ENT_QUOTES, 'UTF-8'); ?></p>
-                            <?php $requesterIdentityNumber = trim((string) ($document['requester_nim_nip'] ?? '')); ?>
-                            <p class="font-body-sm text-body-sm text-on-surface-variant"><?= $identityLabel; ?>: <?= htmlspecialchars($requesterIdentityNumber !== '' ? $requesterIdentityNumber : 'Tidak tersedia', ENT_QUOTES, 'UTF-8'); ?></p>
-                            <p class="font-body-sm text-body-sm text-on-surface-variant"><?= htmlspecialchars(formatUserAffiliation($document['requester_position'] ?? null, $document['requester_study_program'] ?? null, $document['requester_role_display_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></p>
-                            <p class="font-body-sm text-body-sm text-on-surface-variant"><?= htmlspecialchars($document['requester_email'] ?? 'Email Tidak tersedia', ENT_QUOTES, 'UTF-8'); ?></p>
-                        </div>
+                    <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Pemohon</h3>
+
+                    <div class="mt-3">
+                        <p class="font-body-md text-body-md font-semibold text-primary"><?= htmlspecialchars($document['requester_name'], ENT_QUOTES, 'UTF-8'); ?></p>
+                        <p class="mt-0.5 text-xs text-on-surface-variant"><?= htmlspecialchars($requesterMeta, ENT_QUOTES, 'UTF-8'); ?></p>
+                        <p class="mt-0.5 truncate text-xs text-on-surface-variant" title="<?= htmlspecialchars($document['requester_email'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($document['requester_email'] ?? 'Email tidak tersedia', ENT_QUOTES, 'UTF-8'); ?></p>
                     </div>
 
-                    <div class="mt-4 space-y-3 border-t border-outline-variant/70 pt-4 text-sm">
-                        <div>
-                            <p class="font-label-md text-label-md text-on-surface-variant">Judul Dokumen</p>
-                            <p class="mt-1 font-body-md text-body-md font-medium text-primary"><?= htmlspecialchars($document['title'], ENT_QUOTES, 'UTF-8'); ?></p>
-                        </div>
+                    <dl class="mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2.5 border-t border-outline-variant/70 pt-4 text-sm">
+                        <dt class="text-on-surface-variant">Judul</dt>
+                        <dd class="font-medium text-primary"><?= htmlspecialchars($document['title'], ENT_QUOTES, 'UTF-8'); ?></dd>
 
                         <?php if (!empty($document['document_number'])): ?>
-                            <div>
-                                <p class="font-label-md text-label-md text-on-surface-variant">Nomor Naskah</p>
-                                <p class="mt-1 font-code-tabular text-body-sm font-medium text-primary"><?= htmlspecialchars($document['document_number'], ENT_QUOTES, 'UTF-8'); ?></p>
-                            </div>
+                            <dt class="text-on-surface-variant">Nomor</dt>
+                            <dd class="break-all font-code-tabular text-primary"><?= htmlspecialchars($document['document_number'], ENT_QUOTES, 'UTF-8'); ?></dd>
                         <?php endif; ?>
 
-                        <div>
-                            <p class="font-label-md text-label-md text-on-surface-variant">Tanggal Diajukan</p>
-                            <p class="mt-1 font-body-md text-body-md text-on-surface"><?= formatTanggalIndo($document['submitted_at'] ?? null, 'datetime'); ?></p>
+                        <dt class="text-on-surface-variant">Diajukan</dt>
+                        <dd class="text-on-surface"><?= formatTanggalIndo($document['submitted_at'] ?? null, 'datetime'); ?></dd>
+
+                        <dt class="text-on-surface-variant">Status</dt>
+                        <dd><?php renderStatusText($document['status']); ?></dd>
+                    </dl>
+
+                    <div class="mt-4 border-t border-outline-variant/70 pt-4">
+                        <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                            <span>Progres tanda tangan</span>
+                            <span class="font-code-tabular font-semibold text-primary"><?= $signedCount; ?> dari <?= $totalSigners; ?></span>
                         </div>
 
-                        <div>
-                            <p class="font-label-md text-label-md text-on-surface-variant mb-2">Status</p>
-                            <?php renderStatusBadge($document['status']); ?>
-                        </div>
-
-                        <div>
-                            <?php
-                            $signedCount = 0;
-
-                            foreach ($data['signers'] as $signer) {
-                                if (!empty($signer['signed_at']) || ($signer['status'] ?? '') === 'SIGNED') {
-                                    $signedCount++;
-                                }
-                            }
-
-                            $totalSigners = count($data['signers']);
-                            $percent = $totalSigners > 0 ? (int) round(($signedCount / $totalSigners) * 100) : 0;
-
-                            if ($document['status'] === 'REJECTED') {
-                                $percentClass = 'bg-[#b91c1c]';
-                            } elseif ($percent === 100 && $totalSigners > 0) {
-                                $percentClass = 'bg-[#15803d]';
-                            } else {
-                                $percentClass = 'bg-brand';
-                            }
-                            ?>
-                            <div class="flex justify-between items-center mb-1.5">
-                                <span class="font-label-sm text-[11px] font-semibold text-on-surface-variant"><?= $signedCount; ?>/<?= $totalSigners; ?> tanda tangan</span>
-                                <span class="font-code-tabular text-[11px] font-bold text-on-surface-variant"><?= $percent; ?>%</span>
-                            </div>
-
-                            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                                <div class="<?= $percentClass; ?> h-2 rounded-full" style="width: <?= $percent; ?>%"></div>
-                            </div>
+                        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+                            <div class="<?= $percentClass; ?> h-1.5 rounded-full" style="width: <?= $percent; ?>%"></div>
                         </div>
                     </div>
 
-                    <?php
-                    $canDownloadOriginal = !empty($document['original_file_path']) && ($document['requester_id'] ?? null) === $data['user']['id'];
-                    $canDownloadSigned = ($document['status'] ?? '') === 'COMPLETED' && !empty($document['final_file_path']);
-                    ?>
-
                     <?php if ($canDownloadOriginal || $canDownloadSigned): ?>
-                        <div class="flex flex-wrap items-center gap-2 mt-6">
+                        <div class="mt-4 flex flex-wrap items-center gap-2">
                             <?php if ($canDownloadOriginal): ?>
                                 <a
                                     href="/Tandain/inbox/file/<?= rawurlencode($document['id']); ?>?version=original&amp;download=1"
@@ -292,137 +323,145 @@ $canSign = $canDecide && !$isDocumentExpired && !$isInvalidSignatureOnly && $has
                 </section>
 
                 <section class="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-                    <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Penandatangan</h3>
-                    <div class="mt-4 space-y-3">
-                        <?php foreach ($data['signers'] as $index => $signer): ?>
-                            <?php $signedTimestamp = !empty($signer['signed_at']) ? strtotime($signer['signed_at']) : false; ?>
-                            <div class="flex flex-wrap items-start gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2.5">
-                                <div class="flex w-full items-start justify-between gap-3">
-                                    <div class="min-w-0 flex-1">
-                                        <p class="whitespace-normal break-words font-body-md text-body-md font-medium text-primary"><?= htmlspecialchars($signer['signer_name'], ENT_QUOTES, 'UTF-8'); ?></p>
-                                        <?php $signerAffiliation = formatUserAffiliation($signer['signer_position'] ?? null, $signer['signer_study_program'] ?? null, $signer['signer_role_display_name'] ?? ''); ?>
-                                        <?php if ($signerAffiliation !== ''): ?>
-                                            <p class="font-body-sm text-xs text-on-surface-variant"><?= htmlspecialchars($signerAffiliation, ENT_QUOTES, 'UTF-8'); ?></p>
-                                        <?php endif; ?>
-                                        <div class="mt-1 flex items-center gap-2">
-                                            <p class="font-body-sm text-body-sm text-on-surface-variant">Halaman <?= (int) $signer['page_number']; ?></p>
-                                            <?php if ((string) $signer['signer_id'] === (string) $data['user']['id']): ?>
-                                                <?php renderStatusBadge('YOU', 'small'); ?>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    <div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                                        <?php renderStatusBadge($signer['status']); ?>
-                                    </div>
-                                </div>
-
-                                <?php if ($signer['status'] === 'SIGNED' && $signedTimestamp !== false): ?>
-                                    <p class=" inline-flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant">
-                                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
-                                        Ditandatangani <?= formatTanggalIndo($signedTimestamp, 'datetime'); ?>
-                                    </p>
-                                <?php endif; ?>
-                                <?php if ($signer['status'] === 'REJECTED' && !empty($signer['rejection_reason'])): ?>
-                                    <p class="w-full font-body-sm text-body-sm text-error bg-error-container/70 border border-error-container p-2 rounded">Alasan: <?= htmlspecialchars($signer['rejection_reason'], ENT_QUOTES, 'UTF-8'); ?></p>
-                                <?php endif; ?>
-
-                                <?php if ((string) $signer['signer_id'] === (string) $data['user']['id'] && $signer['status'] === 'CURRENT_TURN'): ?>
-                                    <form method="POST" action="/Tandain/inbox/updateStampType" class="flex w-full flex-wrap gap-2 border-t border-outline-variant/70 pt-3">
-                                        <input type="hidden" name="document_id" value="<?= htmlspecialchars($document['id'], ENT_QUOTES, 'UTF-8'); ?>">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['stamp_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-                                        <button
-                                            type="submit"
-                                            name="stamp_type"
-                                            value="SIGNATURE_ONLY"
-                                            <?= $mustIncludeQr ? 'disabled title="Dokumen wajib memuat minimal satu QR verifikasi"' : ''; ?>
-                                            aria-pressed="<?= $signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'true' : 'false'; ?>"
-                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $mustIncludeQr ? 'cursor-not-allowed border-outline-variant bg-surface-container text-on-surface-variant opacity-50' : ($signer['stamp_type'] === 'SIGNATURE_ONLY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'); ?>">
-                                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">draw</span>
-                                            <span>TTD Polos</span>
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            name="stamp_type"
-                                            value="DUAL_DISPLAY"
-                                            aria-pressed="<?= $signer['stamp_type'] === 'DUAL_DISPLAY' ? 'true' : 'false'; ?>"
-                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $signer['stamp_type'] === 'DUAL_DISPLAY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'; ?>">
-                                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code_2</span>
-                                            <span>TTD + QR</span>
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            name="stamp_type"
-                                            value="QR_ONLY"
-                                            aria-pressed="<?= $signer['stamp_type'] === 'QR_ONLY' ? 'true' : 'false'; ?>"
-                                            class="btn-sm inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border font-semibold transition-colors <?= $signer['stamp_type'] === 'QR_ONLY' ? 'border-secondary bg-secondary text-white' : 'border-outline-variant bg-white text-primary hover:bg-surface-container-high'; ?>">
-                                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">qr_code</span>
-                                            <span>QR Saja</span>
-                                        </button>
-                                        <?php if ($mustIncludeQr): ?>
-                                            <p class="w-full text-[11px] text-on-surface-variant">Minimal satu stempel pada dokumen wajib menyertakan QR verifikasi.</p>
-                                        <?php endif; ?>
-                                        <?php if (!$hasActiveCertificate || ($requiresSignatureImage && !$hasActiveSignature)): ?>
-                                            <div class="flex justify-between w-full mt-2 flex-wrap gap-2 text-[11px] font-semibold">
-                                                <?php if (!$hasActiveCertificate): ?>
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#fee2e2] px-2 py-1 text-[#b91c1c]">
-                                                        <span class="material-symbols-outlined text-[13px]" aria-hidden="true">error</span>
-                                                        Sertifikat belum aktif
-                                                    </span>
-                                                <?php endif; ?>
-                                                <?php if ($requiresSignatureImage && !$hasActiveSignature): ?>
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#fee2e2] px-2 py-1 text-[#b91c1c]">
-                                                        <span class="material-symbols-outlined text-[13px]" aria-hidden="true">error</span>
-                                                        Tanda tangan belum tersedia
-                                                    </span>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </form>
-                                <?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
+                    <div class="flex items-baseline justify-between gap-2">
+                        <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Penandatangan</h3>
+                        <span class="text-xs text-on-surface-variant"><?= $isSequential ? 'Berurutan' : 'Paralel'; ?></span>
                     </div>
-                </section>
 
-                <?php if ($document['signer_status'] === 'CURRENT_TURN'): ?>
-                    <section class="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-                        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <h3 class="font-headline-sm text-headline-sm font-semibold text-primary">Tanda Tangani?</h3>
-                            </div>
-                            <?php if ($canDecide): ?>
-                                <div class="flex shrink-0 flex-wrap gap-2">
-                                    <button type="button" data-modal-open="reject-document-modal" class="btn-md inline-flex items-center justify-center gap-2 border border-[#f3b4b4] bg-[#fff0f0] font-semibold text-[#b91c1c] transition-colors hover:bg-[#fde7e7]">
-                                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
-                                        Tolak
-                                    </button>
-                                    <?php if ($canSign): ?>
-                                        <button type="button" data-modal-open="agree-document-modal" class="btn-md inline-flex items-center justify-center gap-2 bg-[#0f8f5a] font-semibold text-white shadow-sm transition-colors hover:bg-[#0e7d4f]">
-                                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
-                                            Setujui
-                                        </button>
-                                    <?php else: ?>
-                                        <?php
-                                        if ($isDocumentExpired) {
-                                            $disabledTitle = 'Dokumen telah melewati batas kedaluwarsa';
-                                        } elseif ($isInvalidSignatureOnly) {
-                                            $disabledTitle = 'Pilih mode TTD + QR atau QR Saja agar dokumen memiliki QR verifikasi';
-                                        } elseif (!$requiresSignatureImage) {
-                                            $disabledTitle = 'Aktifkan sertifikat sebelum menyetujui';
-                                        } else {
-                                            $disabledTitle = 'Aktifkan sertifikat dan tanda tangan sebelum menyetujui';
-                                        }
-                                        ?>
-                                        <span class="inline-flex cursor-not-allowed items-center gap-2 rounded-md bg-surface-container px-4 py-2.5 font-label-md text-label-md font-semibold text-on-surface-variant" title="<?= htmlspecialchars($disabledTitle, ENT_QUOTES, 'UTF-8'); ?>">
-                                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
-                                            Setujui
-                                        </span>
+                    <ol class="mt-3 <?= $isSequential ? '' : 'divide-y divide-outline-variant/60'; ?>">
+                        <?php $signerRows = $data['signers']; ?>
+                        <?php foreach ($signerRows as $index => $signer): ?>
+                            <?php
+                            $signedTimestamp = !empty($signer['signed_at']) ? strtotime($signer['signed_at']) : false;
+                            $isMe = (string) $signer['signer_id'] === (string) $data['user']['id'];
+                            $isLastSigner = $index === count($signerRows) - 1;
+                            $signerAffiliation = formatUserAffiliation($signer['signer_position'] ?? null, $signer['signer_study_program'] ?? null, $signer['signer_role_display_name'] ?? '');
+                            $signerMeta = $signerAffiliation !== '' ? $signerAffiliation . ' · Halaman ' . (int) $signer['page_number'] : 'Halaman ' . (int) $signer['page_number'];
+                            $statusSuffix = $signer['status'] === 'SIGNED' && $signedTimestamp !== false ? ' · ' . formatTanggalIndo($signedTimestamp, 'datetime') : '';
+
+                            if ($signer['status'] === 'SIGNED') {
+                                $markerClass = 'border-[#15803d] text-[#15803d]';
+                            } elseif ($signer['status'] === 'CURRENT_TURN') {
+                                $markerClass = 'border-brand text-brand';
+                            } elseif ($signer['status'] === 'REJECTED') {
+                                $markerClass = 'border-[#b91c1c] text-[#b91c1c]';
+                            } else {
+                                $markerClass = 'border-outline-variant text-on-surface-variant';
+                            }
+                            ?>
+                            <li class="flex gap-3 <?= $isSequential ? '' : 'py-3'; ?>">
+                                <div class="flex flex-col items-center">
+                                    <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border bg-white font-code-tabular text-[11px] font-semibold <?= $markerClass; ?>">
+                                        <?php if ($isSequential): ?>
+                                            <?= $index + 1; ?>
+                                        <?php else: ?>
+                                            <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                                        <?php endif; ?>
+                                    </span>
+
+                                    <?php if ($isSequential && !$isLastSigner): ?>
+                                        <span class="-mb-1 mt-1 w-px flex-1 <?= $signer['status'] === 'SIGNED' ? 'bg-[#15803d]/50' : 'bg-outline-variant'; ?>" aria-hidden="true"></span>
                                     <?php endif; ?>
                                 </div>
-                            <?php endif; ?>
+
+                                <div class="min-w-0 flex-1 <?= $isSequential && !$isLastSigner ? 'pb-5' : ''; ?>">
+                                    <p class="break-words text-sm font-semibold text-primary">
+                                        <?= htmlspecialchars($signer['signer_name'], ENT_QUOTES, 'UTF-8'); ?>
+                                        <?php if ($isMe): ?>
+                                            <span class="font-normal text-on-surface-variant">(Anda)</span>
+                                        <?php endif; ?>
+                                    </p>
+                                    <p class="mt-0.5 text-xs text-on-surface-variant"><?= htmlspecialchars($signerMeta, ENT_QUOTES, 'UTF-8'); ?></p>
+
+                                    <div class="mt-1.5">
+                                        <?php renderStatusText($signer['status'], $statusSuffix); ?>
+                                    </div>
+
+                                    <?php if ($signer['status'] === 'REJECTED' && !empty($signer['rejection_reason'])): ?>
+                                        <p class="mt-1.5 text-xs text-[#b91c1c]">Alasan: <?= htmlspecialchars($signer['rejection_reason'], ENT_QUOTES, 'UTF-8'); ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+
+                    <?php if ($canDecide && $currentSigner !== null): ?>
+                        <?php
+                        if ($isDocumentExpired) {
+                            $disabledTitle = 'Dokumen telah melewati batas kedaluwarsa';
+                        } elseif ($isInvalidSignatureOnly) {
+                            $disabledTitle = 'Pilih mode TTD + QR atau QR Saja agar dokumen memiliki QR verifikasi';
+                        } elseif (!$requiresSignatureImage) {
+                            $disabledTitle = 'Aktifkan sertifikat sebelum menyetujui';
+                        } else {
+                            $disabledTitle = 'Aktifkan sertifikat dan tanda tangan sebelum menyetujui';
+                        }
+                        ?>
+
+                        <div class="mt-1 border-t border-outline-variant/70 pt-4">
+                            <form method="POST" action="/Tandain/inbox/updateStampType">
+                                <input type="hidden" name="document_id" value="<?= htmlspecialchars($document['id'], ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($data['stamp_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+
+                                <p class="text-xs font-medium text-on-surface-variant">Bentuk stempel</p>
+
+                                <div class="mt-2 grid grid-cols-3 gap-2">
+                                    <?php foreach ($stampOptions as $stampValue => $stampLabel): ?>
+                                        <?php
+                                        $isSelected = $currentStampType === $stampValue;
+                                        $isLocked = $stampValue === 'SIGNATURE_ONLY' && $mustIncludeQr;
+
+                                        if ($isLocked) {
+                                            $stampClass = 'cursor-not-allowed border-outline-variant text-on-surface-variant opacity-50';
+                                        } elseif ($isSelected) {
+                                            $stampClass = 'border-brand bg-brand-soft text-brand';
+                                        } else {
+                                            $stampClass = 'border-outline-variant text-primary hover:bg-surface-container-low';
+                                        }
+                                        ?>
+                                        <button
+                                            type="submit"
+                                            name="stamp_type"
+                                            value="<?= $stampValue; ?>"
+                                            <?= $isLocked ? 'disabled title="Dokumen wajib memuat minimal satu QR verifikasi"' : ''; ?>
+                                            aria-pressed="<?= $isSelected ? 'true' : 'false'; ?>"
+                                            class="h-9 whitespace-nowrap rounded-lg border text-xs font-semibold transition-colors <?= $stampClass; ?>">
+                                            <?= $stampLabel; ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+
+                                <?php if ($mustIncludeQr): ?>
+                                    <p class="mt-2 text-xs text-on-surface-variant">Minimal satu stempel pada dokumen wajib menyertakan QR verifikasi.</p>
+                                <?php endif; ?>
+
+                                <?php if (!$hasActiveCertificate): ?>
+                                    <p class="mt-2 text-xs text-[#b91c1c]">Sertifikat belum aktif.</p>
+                                <?php endif; ?>
+
+                                <?php if ($requiresSignatureImage && !$hasActiveSignature): ?>
+                                    <p class="mt-2 text-xs text-[#b91c1c]">Gambar tanda tangan belum tersedia.</p>
+                                <?php endif; ?>
+                            </form>
+
+                            <div class="mt-4 grid grid-cols-2 gap-2">
+                                <button type="button" data-modal-open="reject-document-modal" class="btn-md inline-flex items-center justify-center gap-2 border border-outline-variant bg-white font-semibold text-[#b91c1c] transition-colors hover:border-[#f3b4b4] hover:bg-[#fff0f0]">
+                                    Tolak
+                                </button>
+
+                                <?php if ($canSign): ?>
+                                    <button type="button" data-modal-open="agree-document-modal" class="btn-md inline-flex items-center justify-center gap-2 bg-[#15803d] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534]">
+                                        Setujui
+                                    </button>
+                                <?php else: ?>
+                                    <span class="btn-md inline-flex cursor-not-allowed items-center justify-center gap-2 bg-surface-container font-semibold text-on-surface-variant" title="<?= htmlspecialchars($disabledTitle, ENT_QUOTES, 'UTF-8'); ?>">
+                                        Setujui
+                                    </span>
+                                <?php endif; ?>
+                            </div>
                         </div>
-                    </section>
-                <?php endif; ?>
+                    <?php endif; ?>
+                </section>
             </aside>
         </div>
     </div>

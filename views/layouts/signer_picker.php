@@ -1,7 +1,7 @@
 <div id="signer-search-row" hidden>
   <div class="flex items-center gap-2 rounded-lg border border-dashed border-outline bg-surface p-3 sm:gap-3">
     <span class="size-9 shrink-0" id="search-order-spacer" aria-hidden="true" hidden></span>
-    <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-container text-xs font-bold text-white" id="search-row-number">1</div>
+    <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand bg-white text-xs font-bold text-brand" id="search-row-number">1</div>
 
     <div class="relative min-w-0 flex-1">
       <label class="sr-only" for="signer-search-input">Cari penandatangan</label>
