@@ -149,7 +149,7 @@ Selain fitur utama di atas, **Tandain** juga dilengkapi berbagai fitur pendukung
    <img src="docs/12-halaman-sertifikat-digital-mahasiswa-dosen.png" alt="Login" width="800"/>
    <p><em>Halaman Sertifikat Digital Mahasiswa/Dosen - Tampilan Aplikasi Tandain</em></p>
 
-   <img src="docs/1-halaman-login.png" alt="Login" width="800"/>
+   <img src="docs/halaman-verifikasi.png" alt="Login" width="800"/>
    <p><em>Login - Tampilan Aplikasi Tandain</em></p>
 </div>
 
