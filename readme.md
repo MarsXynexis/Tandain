@@ -153,3 +153,113 @@ Selain fitur utama di atas, **Tandain** juga dilengkapi berbagai fitur pendukung
    <p><em>Login - Tampilan Aplikasi Tandain</em></p>
 </div>
 
+### Prasyarat (*Prerequisites*)
+
+Pastikan lingkungan server/lokal Anda telah memenuhi kebutuhan berikut sebelum menjalankan aplikasi **Tandain**:
+
+- **Web Server**: Apache dengan modul **`mod_rewrite`** aktif dan konfigurasi `AllowOverride All` (dibutuhkan oleh `.htaccess` untuk *clean URL routing* dan proteksi direktori). Lingkungan seperti **Laragon** atau **XAMPP** direkomendasikan.
+- **PHP**: Versi **>= 8.0** dengan ekstensi berikut aktif:
+  - `pdo_pgsql` (koneksi database PostgreSQL)
+  - `openssl` (pembuatan sertifikat RSA-2048, tanda tangan, dan verifikasi `RSA-SHA256`)
+  - `fileinfo` (validasi MIME type berkas unggahan PDF & PNG)
+  - `mbstring` (validasi panjang karakter teks multibyte)
+  - `gd` (rendering gambar PNG pada generator QR Code TCPDF)
+  - *(Khusus Windows)*: File konfigurasi **`openssl.cnf`** tersedia (melalui variabel `OPENSSL_CONF` atau bawaan folder `extras/ssl/openssl.cnf` pada PHP/Apache).
+- **Database**: **PostgreSQL** (disarankan versi 13+) dengan ekstensi **`pgcrypto`** aktif untuk menghasilkan `UUID` otomatis (`gen_random_uuid()`).
+- **Composer**: Untuk menginstal dependensi PHP (`tecnickcom/tcpdf`, `setasign/fpdi`, dan `league/oauth2-google`).
+- **Browser Modern**: Chrome, Edge, atau Firefox versi terbaru dengan JavaScript aktif (untuk *PDF.js*, *html2canvas*, *jsPDF*, dan kanvas tanda tangan).
+- **Google OAuth 2.0 *(Opsional)***: Kredensial *Client ID* dan *Client Secret* dari Google Cloud Console apabila ingin mengaktifkan fitur login menggunakan akun Google.
+
+## ⚙️ Instalasi & Setup
+
+Ikuti langkah-langkah berikut untuk menjalankan **Tandain** di lingkungan lokal:
+
+### 1. Clone Repositori
+Letakkan proyek di dalam *document root* web server (misalnya `C:\laragon\www\Tandain` atau `/var/www/html/Tandain`).
+
+```bash
+git clone https://github.com/MarsXynexis/Tandain.git Tandain
+cd Tandain
+```
+
+> **Catatan:** Pastikan nama folder atau path akses tetap menggunakan `/Tandain` karena rute aplikasi dan aturan `.htaccess` mengarah ke prefix tersebut.
+
+### 2. Instal Dependensi PHP
+Jalankan Composer untuk mengunduh pustaka `tcpdf`, `fpdi`, dan `league/oauth2-google`:
+
+```bash
+composer install
+```
+
+### 3. Siapkan Database PostgreSQL
+1. Buat database baru di PostgreSQL (misalnya bernama `tandain`).
+2. Jalankan file [database/schema.sql](file:///c:/laragon/www/Tandain/database/schema.sql) menggunakan `psql` atau tool seperti pgAdmin/DBeaver:
+
+```bash
+psql -U postgres -d tandain -f database/schema.sql
+```
+
+Skrip ini akan mengaktifkan ekstensi `pgcrypto`, membuat 7 tabel utama, serta mengisi data awal (*seeder*) untuk peran dan akun uji coba (kata sandi default akun seeder: `password`).
+
+### 4. Konfigurasi File `.env`
+Buat file `.env` di direktori root proyek, lalu sesuaikan variabel koneksi database, URL aplikasi, dan kredensial Google OAuth (opsional):
+
+```ini
+APP_URL=http://localhost/Tandain
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=tandain
+DB_USER=postgres
+DB_PASS=your_database_password
+
+# Opsional: untuk fitur Login dengan Google
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost/Tandain/auth/googleCallback
+```
+
+### 5. Pastikan Izin Direktori `uploads/`
+Pastikan web server memiliki izin baca/tulis pada direktori penyimpanan berkas (aplikasi akan membuat subfoldernya secara otomatis jika belum ada):
+- `uploads/documents/` (berkas PDF pengajuan awal)
+- `uploads/signed/` (berkas PDF hasil pembubuhan stempel TTE)
+- `uploads/signatures/` (gambar tanda tangan PNG pengguna)
+
+### 6. Jalankan Aplikasi
+1. Pastikan layanan **Apache** (dengan `mod_rewrite` aktif) dan **PostgreSQL** sudah berjalan.
+2. Buka browser dan akses:
+
+```text
+http://localhost/Tandain
+```
+
+## Struktur File
+
+```text
+Tandain/
+├── assets/
+│   ├── css/                # Stylesheet lokal & kustomisasi UI (.css)
+│   ├── fonts/              # Berkas typeface & ikon lokal (.ttf, .woff2)
+│   ├── img/                # Aset grafis statis aplikasi (.png, .jpg, .svg)
+│   └── js/                 # Pustaka & skrip interaktif sisi klien (.js)
+├── controllers/         # Kelas pengendali permintaan HTTP (*Controller.php)
+├── core/                   # Kelas infrastruktur inti & helper global (.php)
+├── database/               # Skema DDL & data awal PostgreSQL (schema.sql)
+├── models/               	# Kelas akses data, transaksi, & kriptografi (.php)
+├── uploads/                # Penyimpanan operasional runtime (diabaikan Git)
+│   ├── documents/          # Berkas PDF draf awal unggahan pemohon
+│   ├── signatures/         # Spesimen gambar tanda tangan PNG transparan
+│   └── signed/             # Berkas PDF final bertanda tangan & QR Code
+├── vendor/                 # Pustaka pihak ketiga Composer (diabaikan Git)
+├── views/                  # Templat presentasi HTML/PHP per modul
+│   ├── errors/             # Halaman kesalahan HTTP (mis. 404.php)
+│   ├── layouts/            # Kerangka halaman & komponen UI reusable
+│   ├── templates/          # Kerangka tata letak surat resmi
+│   └── <nama_modul>/       # Tampilan spesifik modul
+├── .env                    # Konfigurasi rahasia lingkungan aktif
+├── .gitignore              # Daftar berkas/folder yang dikecualikan dari Git
+├── .htaccess               # Aturan URL rewriting & pembatasan akses Apache
+├── composer.json           # Deklarasi dependensi PHP
+├── composer.lock           # Penguncian versi dependensi Composer
+└── index.php               # Titik masuk tunggal (Single Entry Point)
+```
