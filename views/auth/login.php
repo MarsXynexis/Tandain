@@ -108,9 +108,16 @@
           </div>
         </div>
 
-        <?php if (!empty($data['turnstile_site_key'])): ?>
-          <div class="cf-turnstile pt-1" data-sitekey="<?= htmlspecialchars($data['turnstile_site_key'], ENT_QUOTES, 'UTF-8'); ?>" data-size="flexible" data-theme="light" data-language="id"></div>
-        <?php endif; ?>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700" for="captcha">Kode Captcha</label>
+          <div class="flex flex-wrap items-stretch gap-2 sm:flex-nowrap">
+            <img class="h-[46px] w-[148px] min-w-0 flex-1 sm:flex-none select-none rounded-xl border border-slate-300 bg-slate-100 object-cover" id="captchaImage" src="/Tandain/auth/captcha?t=<?= time(); ?>" alt="Kode captcha" width="180" height="56" draggable="false">
+            <button aria-label="Muat ulang kode captcha" class="flex w-[46px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#004B87]/20" id="refreshCaptcha" title="Muat ulang kode" type="button">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">refresh</span>
+            </button>
+            <input class="w-full min-w-0 basis-full rounded-xl sm:basis-0 sm:flex-1 border border-slate-300 bg-white px-4 py-3 text-sm font-semibold uppercase tracking-[0.25em] text-slate-900 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 transition duration-150 focus:border-[#004B87] focus:outline-none focus:ring-2 focus:ring-[#004B87]/20" id="captcha" name="captcha" placeholder="Ketik kode" required="" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" type="text">
+          </div>
+        </div>
 
         <div class="pt-1.5">
           <button class="btn-lg flex w-full bg-brand text-white transition hover:bg-brand-hover active:bg-[#002b4d]" type="submit">
@@ -169,11 +176,19 @@
         eyeIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
       });
     }
-  </script>
 
-  <?php if (!empty($data['turnstile_site_key'])): ?>
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <?php endif; ?>
+    const captchaImage = document.getElementById('captchaImage');
+    const refreshCaptcha = document.getElementById('refreshCaptcha');
+    const captchaInput = document.getElementById('captcha');
+
+    if (captchaImage && refreshCaptcha) {
+      refreshCaptcha.addEventListener('click', function () {
+        captchaImage.src = captchaImage.src.split('?')[0] + '?t=' + Date.now();
+        captchaInput.value = '';
+        captchaInput.focus();
+      });
+    }
+  </script>
 
 </body>
 </html>

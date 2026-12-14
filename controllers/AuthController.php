@@ -13,7 +13,6 @@ class AuthController extends Controller
             $data['error'] = '';
             $data['username'] = '';
             $data['csrf_token'] = $this->getCsrfToken();
-            $data['turnstile_site_key'] = $this->getTurnstileKeys()['site_key'];
 
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $username = trim($_POST['username'] ?? $_POST['email'] ?? '');
@@ -26,8 +25,8 @@ class AuthController extends Controller
                     $data['error'] = 'Sesi formulir tidak valid. Silakan muat ulang halaman.';
                 } elseif (empty($username) || empty($password)) {
                     $data['error'] = 'Data tidak boleh kosong.';
-                } elseif (!$this->verifyTurnstileToken($_POST['cf-turnstile-response'] ?? '')) {
-                    $data['error'] = 'Verifikasi captcha gagal. Silakan coba lagi.';
+                } elseif (!$this->verifyLoginCaptcha($_POST['captcha'] ?? '')) {
+                    $data['error'] = 'Kode captcha salah. Silakan coba lagi.';
                 } else {
                     $remainingSeconds = $this->getRateLimitRemainingSeconds('login', $rateLimitKey, 5, 900);
 
@@ -160,45 +159,82 @@ class AuthController extends Controller
         ];
     }
 
-    private function getTurnstileKeys()
+    public function captcha()
     {
-        $env = is_file('.env') ? (parse_ini_file('.env') ?: []) : [];
+        $characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $code = '';
 
-        return [
-            'site_key' => trim($env['TURNSTILE_SITE_KEY'] ?? ''),
-            'secret_key' => trim($env['TURNSTILE_SECRET_KEY'] ?? ''),
-        ];
-    }
-
-    private function verifyTurnstileToken($token)
-    {
-        $secretKey = $this->getTurnstileKeys()['secret_key'];
-        $isValid = false;
-
-        if ($secretKey === '') {
-            $isValid = true;
-        } elseif (is_string($token) && $token !== '') {
-            $curl = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
-
-            curl_setopt_array($curl, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => http_build_query([
-                    'secret' => $secretKey,
-                    'response' => $token,
-                    'remoteip' => $_SERVER['REMOTE_ADDR'] ?? '',
-                ]),
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 10,
-            ]);
-
-            $response = curl_exec($curl);
-            curl_close($curl);
-
-            $result = is_string($response) ? json_decode($response, true) : null;
-            $isValid = is_array($result) && !empty($result['success']);
+        for ($i = 0; $i < 5; $i++) {
+            $code .= $characters[random_int(0, strlen($characters) - 1)];
         }
 
-        return $isValid;
+        $_SESSION['login_captcha'] = $code;
+
+        $width = 180;
+        $height = 56;
+        $image = imagecreatetruecolor($width, $height);
+        $background = imagecolorallocate($image, 241, 245, 249);
+
+        imagefilledrectangle($image, 0, 0, $width, $height, $background);
+
+        for ($i = 0; $i < 7; $i++) {
+            $lineColor = imagecolorallocate($image, random_int(140, 200), random_int(150, 205), random_int(170, 220));
+
+            imageline($image, random_int(0, $width), random_int(0, $height), random_int(0, $width), random_int(0, $height), $lineColor);
+        }
+
+        foreach (str_split($code) as $index => $character) {
+            $glyph = imagecreatetruecolor(10, 16);
+            $glyphBackground = imagecolorallocate($glyph, 241, 245, 249);
+            $glyphColor = imagecolorallocate($glyph, random_int(0, 40), random_int(40, 80), random_int(100, 150));
+
+            imagefilledrectangle($glyph, 0, 0, 10, 16, $glyphBackground);
+            imagestring($glyph, 5, 1, 0, $character, $glyphColor);
+
+            $scaled = imagecreatetruecolor(24, 38);
+
+            imagecopyresized($scaled, $glyph, 0, 0, 0, 0, 24, 38, 10, 16);
+
+            $rotated = imagerotate($scaled, random_int(-22, 22), imagecolorallocate($scaled, 241, 245, 249));
+
+            imagecolortransparent($rotated, imagecolorallocate($rotated, 241, 245, 249));
+            imagecopy($image, $rotated, 14 + ($index * 31) + random_int(-3, 3), random_int(2, 10), 0, 0, imagesx($rotated), imagesy($rotated));
+
+            imagedestroy($glyph);
+            imagedestroy($scaled);
+            imagedestroy($rotated);
+        }
+
+        for ($i = 0; $i < 140; $i++) {
+            $dotColor = imagecolorallocate($image, random_int(90, 180), random_int(100, 190), random_int(120, 200));
+
+            imagesetpixel($image, random_int(0, $width - 1), random_int(0, $height - 1), $dotColor);
+        }
+
+        for ($i = 0; $i < 2; $i++) {
+            $strikeColor = imagecolorallocate($image, random_int(30, 80), random_int(60, 100), random_int(120, 160));
+
+            imageline($image, 0, random_int(14, $height - 14), $width, random_int(14, $height - 14), $strikeColor);
+        }
+
+        imagefilter($image, IMG_FILTER_GAUSSIAN_BLUR);
+
+        header('Content-Type: image/png');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('X-Content-Type-Options: nosniff');
+
+        imagepng($image);
+        imagedestroy($image);
+    }
+
+    private function verifyLoginCaptcha($answer)
+    {
+        $expectedCode = (string) ($_SESSION['login_captcha'] ?? '');
+        $givenCode = is_string($answer) ? strtoupper(trim($answer)) : '';
+
+        unset($_SESSION['login_captcha']);
+
+        return $expectedCode !== '' && hash_equals($expectedCode, $givenCode);
     }
 
     private function getGoogleProvider()
