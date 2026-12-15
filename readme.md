@@ -1,5 +1,3 @@
-
-```markdown
 <div align="center">
 
 # Tandain eSign
@@ -158,7 +156,7 @@ Gunakan salah satu akun *seeder* berikut (dari `database/schema.sql`) untuk masu
 | :--- | :--- | :--- | :--- |
 | **Administrator Tata Usaha** | `admin@pnj.ac.id` | `password` | **Full Admin Access:** Kelola disposisi surat masuk (*Triage Desk*), buat & ubah master *Template Surat*, kelola akun pengguna, pantau arsip dokumen, serta inspeksi riwayat aktivitas (*Audit Trail*). |
 | **Dosen & Tenaga Kependidikan** | `anita.hidayati@pnj.ac.id` | `password` | **Signer & Requester Access:** Tinjau dokumen masuk pada *Inbox* (*split-screen*), terbitkan sertifikat digital & spesimen tanda tangan, bubuhkan tanda tangan elektronik RSA-SHA256 beserta QR Code, atau tolak dokumen dengan alasan revisi. |
-| **Mahasiswa** | `raziq.siddiq.tik25@stu.pnj.ac.i` | `password` | **Requester Access:** Ajukan dokumen baru (unggah PDF mandiri atau gunakan *Template Surat*), tentukan urutan penandatangan & posisi stempel, pantau status pengesahan, serta unduh PDF final bertanda tangan. |
+| **Mahasiswa** | `raziq.siddiq.tik25@stu.pnj.ac.id` | `password` | **Requester Access:** Ajukan dokumen baru (unggah PDF mandiri atau gunakan *Template Surat*), tentukan urutan penandatangan & posisi stempel, pantau status pengesahan, serta unduh PDF final bertanda tangan. |
 
 ---
 
@@ -259,4 +257,6 @@ Tandain/
    <p><em>Verifikasi Dokumen - Tampilan Aplikasi Tandain</em></p>
 </div>
 
-```
+
+### Manual Book dan Coding Guidelines
+https://drive.google.com/drive/folders/1zA2EssB8RLFOyWt1jRip8qKo7_PiIYe3?usp=drive_link
