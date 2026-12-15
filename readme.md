@@ -1,3 +1,5 @@
+
+```markdown
 <div align="center">
 
 # Tandain eSign
@@ -18,15 +20,14 @@
 </div>
 
 ## 📋 Daftar Isi
+- [Tim Developer](#-tim-developer)
 - [Tentang Proyek](#-tentang-proyek)
-- [Fitur Unggulan](#-fitur-unggulan)
-- [Demo & Screenshot](#-demo--screenshot)
-- [Teknologi](#-teknologi)
-- [Arsitektur Sistem](#-arsitektur-sistem)
+- [Fitur Utama](#-fitur-utama)
 - [Instalasi & Setup](#-instalasi--setup)
-- [Penggunaan](#-penggunaan)
-- [Testing](#-testing)
-- [Tim Developer](#-tim-pengembang)
+- [Kredensial Akun Bawaan](#-kredensial-akun-bawaan-default-login)
+- [Struktur File](#-struktur-file)
+- [Troubleshooting Umum](#-troubleshooting-umum)
+- [Demo & Screenshot](#-demo--screenshot)
 
 ---
 
@@ -51,21 +52,6 @@ Proses administrasi dan persuratan di lingkungan akademik—khususnya di Jurusan
 
 **Tandain** hadir sebagai platform tanda tangan elektronik (TTE) terpadu untuk mendigitalisasi alur pengajuan, disposisi, hingga pengesahan dokumen resmi secara aman dan terstruktur. Melalui sistem ini, civitas akademika dapat mengajukan dokumen PDF maupun membuatnya langsung dari template surat resmi, mengatur alur penandatangan (paralel, berurutan, atau melalui meja disposisi Tata Usaha), serta menentukan posisi stempel visual TTE dan QR verifikasi secara interaktif. Dari sisi keamanan dan keabsahan, setiap penandatangan dilengkapi sertifikat digital RSA-2048 yang terenkripsi passphrase untuk membubuhkan tanda tangan kriptografis RSA-SHA256 berantai sekaligus mengikat integritas berkas dengan hash SHA-256. Pihak eksternal maupun internal dapat memverifikasi keaslian dokumen kapan saja melalui halaman verifikasi publik—baik dengan memindai QR Code pada dokumen maupun mengunggah berkas PDF—yang didukung pencatatan riwayat audit (audit log) secara menyeluruh.
 
-### Tujuan Proyek
-
-- **Mendigitalisasi Alur Persuratan Akademik**  
-   Menggantikan proses pengajuan, disposisi, dan penandatanganan dokumen fisik di lingkungan Jurusan TIK Politeknik Negeri Jakarta menjadi alur elektronik yang lebih cepat, tertib, dan mudah dipantau.
-- **Menyediakan Mekanisme Routing & Disposisi yang Fleksibel**  
-   Mendukung penandatanganan langsung (paralel maupun berurutan) serta alur berbantuan meja disposisi Tata Usaha untuk penetapan nomor surat dan pejabat penandatangan.
-- **Menjamin Keaslian dan Integritas Dokumen Secara Kriptografis**  
-   Menggunakan sertifikat digital RSA-2048 terenkripsi *passphrase*, tanda tangan digital RSA-SHA256 berantai, dan validasi hash SHA-256 berkas PDF agar setiap pemalsuan atau modifikasi dokumen dapat terdeteksi.
-- **Menyederhanakan Pembuatan Surat Resmi & Penempatan Stempel TTE**  
-   Menyediakan generator surat A4 berbasis template HTML dinamis serta editor posisi stempel PDF interaktif (tanda tangan visual, QR Code, atau kombinasi keduanya).
-- **Menghadirkan Verifikasi Publik yang Mudah dan Transparan**  
-   Memudahkan siapa saja memverifikasi keabsahan dokumen secara mandiri melalui pemindaian QR Code maupun unggah berkas PDF.
-- **Menjaga Akuntabilitas Melalui Audit Trail dan Arsip Terpusat**  
-   Mencatat seluruh riwayat aksi dokumen (*audit log*) dan menyimpan arsip dokumen selesai, ditolak, maupun dibatalkan secara terstruktur.
-
 ---
 
 ## ✨ Fitur Utama
@@ -81,26 +67,146 @@ Proses administrasi dan persuratan di lingkungan akademik—khususnya di Jurusan
 | **Verifikasi Publik via QR Code & Unggah PDF** | Halaman verifikasi terbuka tanpa login melalui pemindaian **QR Code** pada dokumen atau pengunggahan ulang berkas PDF. | Memudahkan pihak internal maupun eksternal memvalidasi integritas file SHA-256, tanda tangan RSA-SHA256 tiap penandatangan, masa berlaku dokumen, dan status sertifikat (`ACTIVE`, `REVOKED`, `EXPIRED`). |
 | **Template Builder, Arsip, & Audit Log Terpusat** | Admin TU dapat merancang template surat HTML dengan *placeholder* dinamis dan uji cetak PDF, memantau arsip dokumen akhir, serta menelusuri riwayat aktivitas pada **Audit Log**. | Memudahkan pengelolaan format surat baru tanpa mengubah kode, melindungi HTML dari tag berbahaya, dan menyediakan jejak audit lengkap untuk setiap aksi pada dokumen. |
 
-### Fitur Tambahan
 
-Selain fitur utama di atas, **Tandain** juga dilengkapi berbagai fitur pendukung untuk kenyamanan pengguna dan keamanan sistem:
+### Prasyarat (*Prerequisites*)
 
-- **Dashboard Berbasis Peran (*Role-Based Dashboard*)**  
-  Menampilkan ringkasan statistik dokumen (*Total*, *Selesai*, *Sedang Diproses*, *Menunggu Disposisi*) bagi Admin TU serta daftar 5 aktivitas dokumen terbaru yang disesuaikan dengan hak akses masing-masing pengguna.
-- **Dukungan Tanda Tangan Mandiri (*Self-Sign*)**  
-  Pengguna aktif yang memiliki sertifikat TTE dapat menambahkan dirinya sendiri sebagai penandatangan saat mengajukan dokumen, lalu langsung diarahkan ke halaman persetujuan setelah posisi TTE ditetapkan.
-- **Pengaturan Masa Berlaku Dokumen (*Expiration Date*)**  
-  Pemohon maupun Admin TU dapat menentukan tanggal kedaluwarsa (`expires_at`) pada dokumen. Dokumen yang melewati batas tanggal otomatis tidak dapat ditandatangani dan akan ditandai berstatus kedaluwarsa saat diverifikasi.
-- **Pelacakan Progres & Detail Penandatangan**  
-  Menampilkan persentase progres penandatanganan, status giliran tiap penandatangan (`WAITING`, `CURRENT_TURN`, `SIGNED`, `REJECTED`, `CANCELLED`), serta akses pratinjau/unduh versi PDF asli maupun PDF final.
-- **Pembatalan & Penolakan dengan Alasan Tercatat**  
-  Pemohon dapat membatalkan dokumen selama belum ada tanda tangan yang masuk (dan Admin TU dapat membatalkan pengajuan yang sedang berjalan), sementara penandatangan dapat menolak dokumen dengan alasan yang wajib diisi dan langsung tercatat di *audit log*.
-- **Pencarian & Pengurutan Penandatangan Dinamis**  
-  Pencarian kandidat penandatangan secara *real-time* lengkap dengan indikator status sertifikat aktif, serta pengaturan urutan penandatangan menggunakan *drag-and-drop* maupun tombol kontrol aksesibilitas.
-- **Generator QR Code & Unduhan PDF Terkontrol**  
-  Menyediakan endpoint khusus untuk menghasilkan gambar PNG QR Code verifikasi dokumen serta pengunduhan berkas PDF asli, bertanda tangan, maupun terverifikasi dengan validasi hak akses.
-- **Proteksi Keamanan Lapis Aplikasi**  
-  Dilengkapi validasi token **CSRF** pada aksi formulir, regenerasi ID sesi saat login, sinkronisasi status akun `SUSPENDED` secara *real-time*, validasi *magic bytes* `%PDF-` pada unggahan PDF, serta penyaringan tag/atribut HTML berbahaya pada *template builder*.
+Pastikan lingkungan server/lokal Anda telah memenuhi kebutuhan berikut sebelum menjalankan aplikasi **Tandain**:
+
+- **Web Server**: Apache dengan modul **`mod_rewrite`** aktif dan konfigurasi `AllowOverride All` (dibutuhkan oleh `.htaccess` untuk *clean URL routing* dan proteksi direktori). Lingkungan seperti **Laragon** atau **XAMPP** direkomendasikan.
+- **PHP**: Versi **>= 8.0** dengan ekstensi berikut aktif:
+  - `pdo_pgsql` (koneksi database PostgreSQL)
+  - `openssl` (pembuatan sertifikat RSA-2048, tanda tangan, dan verifikasi `RSA-SHA256`)
+  - `fileinfo` (validasi MIME type berkas unggahan PDF & PNG)
+  - `mbstring` (validasi panjang karakter teks multibyte)
+  - `gd` (rendering gambar PNG pada generator QR Code TCPDF)
+  - *(Khusus Windows)*: File konfigurasi **`openssl.cnf`** tersedia (melalui variabel `OPENSSL_CONF` atau bawaan folder `extras/ssl/openssl.cnf` pada PHP/Apache).
+- **Database**: **PostgreSQL** (disarankan versi 13+) dengan ekstensi **`pgcrypto`** aktif untuk menghasilkan `UUID` otomatis (`gen_random_uuid()`).
+- **Composer**: Untuk menginstal dependensi PHP (`tecnickcom/tcpdf`, `setasign/fpdi`, dan `league/oauth2-google`).
+- **Browser Modern**: Chrome, Edge, atau Firefox versi terbaru dengan JavaScript aktif (untuk *PDF.js*, *html2canvas*, *jsPDF*, dan kanvas tanda tangan).
+- **Google OAuth 2.0 *(Opsional)***: Kredensial *Client ID* dan *Client Secret* dari Google Cloud Console apabila ingin mengaktifkan fitur login menggunakan akun Google.
+
+## ⚙️ Instalasi & Setup
+
+Ikuti langkah-langkah berikut untuk menjalankan **Tandain** di lingkungan lokal:
+
+### 1. Clone Repositori
+Letakkan proyek di dalam *document root* web server (misalnya `C:\laragon\www\Tandain` atau `/var/www/html/Tandain`).
+
+```bash
+git clone [https://github.com/MarsXynexis/Tandain.git](https://github.com/MarsXynexis/Tandain.git) Tandain
+cd Tandain
+```
+
+> **Catatan:** Pastikan nama folder atau path akses tetap menggunakan `/Tandain` karena rute aplikasi dan aturan `.htaccess` mengarah ke prefix tersebut.
+
+### 2. Instal Dependensi PHP
+Jalankan Composer untuk mengunduh pustaka `tcpdf`, `fpdi`, dan `league/oauth2-google`:
+
+```bash
+composer install
+```
+
+### 3. Siapkan Database PostgreSQL
+1. Buat database baru di PostgreSQL (misalnya bernama `tandain`).
+2. Jalankan file [database/schema.sql](database/schema.sql) menggunakan `psql` atau tool seperti pgAdmin/DBeaver:
+
+```bash
+psql -U postgres -d tandain -f database/schema.sql
+```
+
+Skrip ini akan mengaktifkan ekstensi `pgcrypto`, membuat 7 tabel utama, serta mengisi data awal (*seeder*) untuk peran dan akun uji coba (kata sandi default akun seeder: `password`).
+
+### 4. Konfigurasi File `.env`
+Buat file `.env` di direktori root proyek, lalu sesuaikan variabel koneksi database, URL aplikasi, dan kredensial Google OAuth (opsional):
+
+```ini
+APP_URL=http://localhost/Tandain
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=tandain
+DB_USER=postgres
+DB_PASS=your_database_password
+
+# Opsional: untuk fitur Login dengan Google
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost/Tandain/auth/googleCallback
+```
+
+### 5. Pastikan Izin Direktori `uploads/`
+Pastikan web server memiliki izin baca/tulis pada direktori penyimpanan berkas (aplikasi akan membuat subfoldernya secara otomatis jika belum ada):
+- `uploads/documents/` (berkas PDF pengajuan awal)
+- `uploads/signed/` (berkas PDF hasil pembubuhan stempel TTE)
+- `uploads/signatures/` (gambar tanda tangan PNG pengguna)
+
+### 6. Jalankan Aplikasi
+1. Pastikan layanan **Apache** (dengan `mod_rewrite` aktif) dan **PostgreSQL** sudah berjalan.
+2. Buka browser dan akses:
+
+```text
+http://localhost/Tandain
+```
+
+---
+
+## 🔑 Kredensial Akun Bawaan (Default Login)
+
+Gunakan salah satu akun *seeder* berikut (dari `database/schema.sql`) untuk masuk dan menguji sistem:
+
+| Peran (Role) | Email | Password | Keterangan Akses |
+| :--- | :--- | :--- | :--- |
+| **Administrator Tata Usaha** | `admin@pnj.ac.id` | `password` | **Full Admin Access:** Kelola disposisi surat masuk (*Triage Desk*), buat & ubah master *Template Surat*, kelola akun pengguna, pantau arsip dokumen, serta inspeksi riwayat aktivitas (*Audit Trail*). |
+| **Dosen & Tenaga Kependidikan** | `anita.hidayati@pnj.ac.id` | `password` | **Signer & Requester Access:** Tinjau dokumen masuk pada *Inbox* (*split-screen*), terbitkan sertifikat digital & spesimen tanda tangan, bubuhkan tanda tangan elektronik RSA-SHA256 beserta QR Code, atau tolak dokumen dengan alasan revisi. |
+| **Mahasiswa** | `raziq.siddiq.tik25@stu.pnj.ac.i` | `password` | **Requester Access:** Ajukan dokumen baru (unggah PDF mandiri atau gunakan *Template Surat*), tentukan urutan penandatangan & posisi stempel, pantau status pengesahan, serta unduh PDF final bertanda tangan. |
+
+---
+
+## 📂 Struktur File
+
+```text
+Tandain/
+├── assets/
+│   ├── css/                # Stylesheet lokal & kustomisasi UI (.css)
+│   ├── fonts/              # Berkas typeface & ikon lokal (.ttf, .woff2)
+│   ├── img/                # Aset grafis statis aplikasi (.png, .jpg, .svg)
+│   └── js/                 # Pustaka & skrip interaktif sisi klien (.js)
+├── controllers/            # Kelas pengendali permintaan HTTP (*Controller.php)
+├── core/                   # Kelas infrastruktur inti & helper global (.php)
+├── database/               # Skema DDL & data awal PostgreSQL (schema.sql)
+├── models/                 # Kelas akses data, transaksi, & kriptografi (.php)
+├── uploads/                # Penyimpanan operasional runtime (diabaikan Git)
+│   ├── documents/          # Berkas PDF draf awal unggahan pemohon
+│   ├── signatures/         # Spesimen gambar tanda tangan PNG transparan
+│   └── signed/             # Berkas PDF final bertanda tangan & QR Code
+├── vendor/                 # Pustaka pihak ketiga Composer (diabaikan Git)
+├── views/                  # Templat presentasi HTML/PHP per modul
+│   ├── errors/             # Halaman kesalahan HTTP (mis. 404.php)
+│   ├── layouts/            # Kerangka halaman & komponen UI reusable
+│   ├── templates/          # Kerangka tata letak surat resmi
+│   └── <nama_modul>/       # Tampilan spesifik modul
+├── .env                    # Konfigurasi rahasia lingkungan aktif
+├── .gitignore              # Daftar berkas/folder yang dikecualikan dari Git
+├── .htaccess               # Aturan URL rewriting & pembatasan akses Apache
+├── composer.json           # Deklarasi dependensi PHP
+├── composer.lock           # Penguncian versi dependensi Composer
+└── index.php               # Titik masuk tunggal (Single Entry Point)
+```
+
+---
+
+## 🛠️ Troubleshooting Umum
+
+| Kendala | Penyebab Umum | Solusi |
+| :--- | :--- | :--- |
+| **Error `404 Not Found` saat membuka halaman selain `/` atau `/login`** | Modul `mod_rewrite` Apache belum aktif, konfigurasi `AllowOverride None`, atau nama folder proyek berbeda dari `RewriteBase /Tandain/` pada `.htaccess`. | Aktifkan `mod_rewrite`, set `AllowOverride All` pada blok direktori web server, dan pastikan aplikasi diakses melalui prefix `/Tandain` (atau sesuaikan `RewriteBase` di `.htaccess`). |
+| **Gagal membuat sertifikat digital (`Failed to generate RSA key`) di Windows** | PHP tidak menemukan jalur konfigurasi `openssl.cnf`. | Atur environment variable `OPENSSL_CONF` ke lokasi `extras/ssl/openssl.cnf` milik PHP/Apache (contoh: `C:\laragon\bin\php\<versi>\extras\ssl\openssl.cnf`), lalu restart Apache. |
+| **Error koneksi database atau `function gen_random_uuid() does not exist`** | Ekstensi `pdo_pgsql` di PHP belum aktif atau ekstensi `pgcrypto` belum terpasang di PostgreSQL. | Aktifkan `extension=pdo_pgsql` dan `extension=pgsql` di `php.ini`, lalu jalankan `CREATE EXTENSION IF NOT EXISTS pgcrypto;` pada database `tandain`. |
+| **Gagal memproses PDF unggahan (`kompresi modern / PDF 1.5+`)** | Pustaka FPDI versi standar tidak mendukung tabel *compressed cross-reference* (XRef stream) atau PDF terenkripsi. | Ekspor ulang dokumen melalui **Print to PDF** (agar struktur PDF kompatibel), pastikan PDF tidak terkunci kata sandi, atau buat surat langsung memakai fitur **Template Surat**. |
+| **Tautan QR Code verifikasi masih mengarah ke `localhost`** | Nilai `APP_URL` di `.env` belum diubah sebelum dokumen ditandatangani. | Ubah `APP_URL` di `.env` sesuai alamat server/domain aktif **sebelum** melakukan penandatanganan dokumen, karena URL verifikasi dikodekan permanen ke dalam QR Code saat stempel dibubuhkan. |
+| **Gagal mengunggah PDF atau menyimpan spesimen tanda tangan** | Web server tidak memiliki izin tulis (*write permission*) pada folder `uploads/`. | Berikan izin tulis pada direktori `uploads/documents/`, `uploads/signatures/`, dan `uploads/signed/` (misalnya `chmod -R 775 uploads/` pada Linux). |
+
+---
 
 ## 📸 Demo & Screenshot
 
@@ -153,113 +259,4 @@ Selain fitur utama di atas, **Tandain** juga dilengkapi berbagai fitur pendukung
    <p><em>Verifikasi Dokumen - Tampilan Aplikasi Tandain</em></p>
 </div>
 
-### Prasyarat (*Prerequisites*)
-
-Pastikan lingkungan server/lokal Anda telah memenuhi kebutuhan berikut sebelum menjalankan aplikasi **Tandain**:
-
-- **Web Server**: Apache dengan modul **`mod_rewrite`** aktif dan konfigurasi `AllowOverride All` (dibutuhkan oleh `.htaccess` untuk *clean URL routing* dan proteksi direktori). Lingkungan seperti **Laragon** atau **XAMPP** direkomendasikan.
-- **PHP**: Versi **>= 8.0** dengan ekstensi berikut aktif:
-  - `pdo_pgsql` (koneksi database PostgreSQL)
-  - `openssl` (pembuatan sertifikat RSA-2048, tanda tangan, dan verifikasi `RSA-SHA256`)
-  - `fileinfo` (validasi MIME type berkas unggahan PDF & PNG)
-  - `mbstring` (validasi panjang karakter teks multibyte)
-  - `gd` (rendering gambar PNG pada generator QR Code TCPDF)
-  - *(Khusus Windows)*: File konfigurasi **`openssl.cnf`** tersedia (melalui variabel `OPENSSL_CONF` atau bawaan folder `extras/ssl/openssl.cnf` pada PHP/Apache).
-- **Database**: **PostgreSQL** (disarankan versi 13+) dengan ekstensi **`pgcrypto`** aktif untuk menghasilkan `UUID` otomatis (`gen_random_uuid()`).
-- **Composer**: Untuk menginstal dependensi PHP (`tecnickcom/tcpdf`, `setasign/fpdi`, dan `league/oauth2-google`).
-- **Browser Modern**: Chrome, Edge, atau Firefox versi terbaru dengan JavaScript aktif (untuk *PDF.js*, *html2canvas*, *jsPDF*, dan kanvas tanda tangan).
-- **Google OAuth 2.0 *(Opsional)***: Kredensial *Client ID* dan *Client Secret* dari Google Cloud Console apabila ingin mengaktifkan fitur login menggunakan akun Google.
-
-## ⚙️ Instalasi & Setup
-
-Ikuti langkah-langkah berikut untuk menjalankan **Tandain** di lingkungan lokal:
-
-### 1. Clone Repositori
-Letakkan proyek di dalam *document root* web server (misalnya `C:\laragon\www\Tandain` atau `/var/www/html/Tandain`).
-
-```bash
-git clone https://github.com/MarsXynexis/Tandain.git Tandain
-cd Tandain
-```
-
-> **Catatan:** Pastikan nama folder atau path akses tetap menggunakan `/Tandain` karena rute aplikasi dan aturan `.htaccess` mengarah ke prefix tersebut.
-
-### 2. Instal Dependensi PHP
-Jalankan Composer untuk mengunduh pustaka `tcpdf`, `fpdi`, dan `league/oauth2-google`:
-
-```bash
-composer install
-```
-
-### 3. Siapkan Database PostgreSQL
-1. Buat database baru di PostgreSQL (misalnya bernama `tandain`).
-2. Jalankan file [database/schema.sql](file:///c:/laragon/www/Tandain/database/schema.sql) menggunakan `psql` atau tool seperti pgAdmin/DBeaver:
-
-```bash
-psql -U postgres -d tandain -f database/schema.sql
-```
-
-Skrip ini akan mengaktifkan ekstensi `pgcrypto`, membuat 7 tabel utama, serta mengisi data awal (*seeder*) untuk peran dan akun uji coba (kata sandi default akun seeder: `password`).
-
-### 4. Konfigurasi File `.env`
-Buat file `.env` di direktori root proyek, lalu sesuaikan variabel koneksi database, URL aplikasi, dan kredensial Google OAuth (opsional):
-
-```ini
-APP_URL=http://localhost/Tandain
-
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=tandain
-DB_USER=postgres
-DB_PASS=your_database_password
-
-# Opsional: untuk fitur Login dengan Google
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=http://localhost/Tandain/auth/googleCallback
-```
-
-### 5. Pastikan Izin Direktori `uploads/`
-Pastikan web server memiliki izin baca/tulis pada direktori penyimpanan berkas (aplikasi akan membuat subfoldernya secara otomatis jika belum ada):
-- `uploads/documents/` (berkas PDF pengajuan awal)
-- `uploads/signed/` (berkas PDF hasil pembubuhan stempel TTE)
-- `uploads/signatures/` (gambar tanda tangan PNG pengguna)
-
-### 6. Jalankan Aplikasi
-1. Pastikan layanan **Apache** (dengan `mod_rewrite` aktif) dan **PostgreSQL** sudah berjalan.
-2. Buka browser dan akses:
-
-```text
-http://localhost/Tandain
-```
-
-## Struktur File
-
-```text
-Tandain/
-├── assets/
-│   ├── css/                # Stylesheet lokal & kustomisasi UI (.css)
-│   ├── fonts/              # Berkas typeface & ikon lokal (.ttf, .woff2)
-│   ├── img/                # Aset grafis statis aplikasi (.png, .jpg, .svg)
-│   └── js/                 # Pustaka & skrip interaktif sisi klien (.js)
-├── controllers/         # Kelas pengendali permintaan HTTP (*Controller.php)
-├── core/                   # Kelas infrastruktur inti & helper global (.php)
-├── database/               # Skema DDL & data awal PostgreSQL (schema.sql)
-├── models/               	# Kelas akses data, transaksi, & kriptografi (.php)
-├── uploads/                # Penyimpanan operasional runtime (diabaikan Git)
-│   ├── documents/          # Berkas PDF draf awal unggahan pemohon
-│   ├── signatures/         # Spesimen gambar tanda tangan PNG transparan
-│   └── signed/             # Berkas PDF final bertanda tangan & QR Code
-├── vendor/                 # Pustaka pihak ketiga Composer (diabaikan Git)
-├── views/                  # Templat presentasi HTML/PHP per modul
-│   ├── errors/             # Halaman kesalahan HTTP (mis. 404.php)
-│   ├── layouts/            # Kerangka halaman & komponen UI reusable
-│   ├── templates/          # Kerangka tata letak surat resmi
-│   └── <nama_modul>/       # Tampilan spesifik modul
-├── .env                    # Konfigurasi rahasia lingkungan aktif
-├── .gitignore              # Daftar berkas/folder yang dikecualikan dari Git
-├── .htaccess               # Aturan URL rewriting & pembatasan akses Apache
-├── composer.json           # Deklarasi dependensi PHP
-├── composer.lock           # Penguncian versi dependensi Composer
-└── index.php               # Titik masuk tunggal (Single Entry Point)
 ```
